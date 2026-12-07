@@ -48,6 +48,61 @@
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased">
 
+    <!-- Layar Kunci Akses Pribadi (Password / PIN) -->
+    <div id="auth-lock-screen" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/95 backdrop-blur-sm p-4 no-print">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden">
+            <div class="px-6 py-5 bg-indigo-600 text-white text-center space-y-1">
+                <span class="inline-block px-2.5 py-0.5 rounded-full bg-white/20 text-[11px] font-bold tracking-wide uppercase">Akses Terbatas</span>
+                <h2 class="text-lg font-extrabold">Bayu Prabowo — Perangkat Ajar</h2>
+                <p class="text-xs text-indigo-100">SD NEGERI JAMBU 01 • Sistem Manajemen Kelas</p>
+            </div>
+            <div class="p-6 space-y-4 text-xs">
+                <p id="auth-lock-desc" class="text-slate-600 leading-relaxed text-center">
+                    Masukkan <strong>PIN / Kata Sandi Pribadi</strong> untuk membuka aplikasi dan data siswa kelas Anda.
+                </p>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Kata Sandi / PIN Akses</label>
+                    <input type="password" id="auth-pin-input" placeholder="Masukkan kata sandi..." onkeydown="if(event.key==='Enter') submitAuthPin()"
+                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold tracking-wider focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <p id="auth-error-msg" class="hidden text-rose-600 font-bold text-center">Kata sandi salah! Silakan coba lagi.</p>
+                <button onclick="submitAuthPin()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl text-sm shadow-sm transition-colors">
+                    Buka Aplikasi
+                </button>
+                <p class="text-[11px] text-slate-400 text-center">
+                    Sandi bawaan awal: <code class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold">jambu01</code> (dapat diganti kapan saja di dalam aplikasi).
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Ubah Kata Sandi Akses -->
+    <div id="change-pin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4 no-print">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full overflow-hidden">
+            <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+                <h3 class="font-bold text-sm">Keamanan & Kata Sandi Pribadi</h3>
+                <button onclick="closeChangePinModal()" class="text-white/80 hover:text-white font-bold text-lg">&times;</button>
+            </div>
+            <div class="p-5 space-y-3 text-xs">
+                <p class="text-slate-600 leading-relaxed">
+                    Ubah kata sandi agar hanya Anda yang dapat membuka web ini. Untuk mengganti sandi secara permanen di semua perangkat saat di-hosting di GitHub, ubah nilai <code>DEFAULT_ACCESS_PIN</code> di kode sumber file <code>index.html</code>.
+                </p>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Kata Sandi Baru</label>
+                    <input type="text" id="new-pin-input" placeholder="Ketik kata sandi baru..."
+                        class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-between items-center">
+                <button onclick="lockAppNow()" class="text-rose-600 hover:underline text-xs font-bold">Kunci Layar Sekarang</button>
+                <div class="flex gap-2">
+                    <button onclick="closeChangePinModal()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-600">Batal</button>
+                    <button onclick="saveNewPin()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3.5 py-1.5 rounded-xl">Simpan Sandi</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Notifikasi Toast -->
     <div id="toast-box" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none no-print"></div>
 
@@ -163,6 +218,9 @@
             </div>
 
             <div class="flex items-center gap-2">
+                <button onclick="openChangePinModal()" class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold hover:bg-amber-100">
+                    Kunci & Sandi
+                </button>
                 <button onclick="openApiModal()" id="btn-api-badge" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold hover:bg-indigo-100">
                     AI: Mode Bawaan
                 </button>
@@ -921,6 +979,69 @@
     </main>
 
     <script>
+        /* ================= KEAMANAN & KUNCI AKSES PRIBADI ================= */
+        // Ganti nilai DEFAULT_ACCESS_PIN di bawah ini sebelum diunggah ke GitHub Pages agar hanya Anda yang tahu sandinya
+        const DEFAULT_ACCESS_PIN = '281996';
+        const PIN_STORAGE_KEY = 'bayu_prabowo_custom_pin';
+        const SESSION_UNLOCK_KEY = 'bayu_prabowo_unlocked';
+
+        function getActivePin() {
+            return localStorage.getItem(PIN_STORAGE_KEY) || DEFAULT_ACCESS_PIN;
+        }
+
+        function checkAuthLock() {
+            const lockScreen = document.getElementById('auth-lock-screen');
+            if (!lockScreen) return;
+            if (sessionStorage.getItem(SESSION_UNLOCK_KEY) === '1') {
+                lockScreen.classList.add('hidden');
+            } else {
+                lockScreen.classList.remove('hidden');
+            }
+        }
+
+        function submitAuthPin() {
+            const input = document.getElementById('auth-pin-input');
+            const err = document.getElementById('auth-error-msg');
+            if (input.value === getActivePin()) {
+                sessionStorage.setItem(SESSION_UNLOCK_KEY, '1');
+                document.getElementById('auth-lock-screen').classList.add('hidden');
+                err.classList.add('hidden');
+                input.value = '';
+                toast('Selamat datang kembali, Bapak Bayu Prabowo!');
+            } else {
+                err.classList.remove('hidden');
+                input.focus();
+            }
+        }
+
+        function lockAppNow() {
+            sessionStorage.removeItem(SESSION_UNLOCK_KEY);
+            closeChangePinModal();
+            checkAuthLock();
+        }
+
+        function openChangePinModal() {
+            document.getElementById('new-pin-input').value = getActivePin();
+            document.getElementById('change-pin-modal').classList.remove('hidden');
+            document.getElementById('change-pin-modal').classList.add('flex');
+        }
+
+        function closeChangePinModal() {
+            document.getElementById('change-pin-modal').classList.add('hidden');
+            document.getElementById('change-pin-modal').classList.remove('flex');
+        }
+
+        function saveNewPin() {
+            const val = document.getElementById('new-pin-input').value.trim();
+            if (val.length < 4) {
+                toast('Kata sandi minimal 4 karakter.', 'error');
+                return;
+            }
+            localStorage.setItem(PIN_STORAGE_KEY, val);
+            closeChangePinModal();
+            toast('Kata sandi berhasil diperbarui untuk browser ini.');
+        }
+
         const STORAGE_KEY = 'educraft_sd_2026_v4_jambu01';
 
         const INITIAL_STUDENT_NAMES = [
@@ -2035,6 +2156,7 @@
 
         /* ================= INISIALISASI APLIKASI ================= */
         function initApp() {
+            checkAuthLock();
             loadApiCfgUI();
             bindSchoolInputs();
             updateTopSummary();
@@ -2509,130 +2631,6 @@
                 `Rapor_Mini_${st.name.replace(/\s+/g, '_')}`,
                 'portrait'
             );
-        }
-
-        function getGradesTpList(filterSmt = 'all') {
-            const atp = state.plan?.atp || [];
-            if (filterSmt === 'all') return atp;
-            const smtNum = Number(filterSmt);
-            return atp.filter(tp => Number(tp.smt) === smtNum);
-        }
-
-        function getStudentDefaultTpScore(st, idx, tpCode) {
-            if (st.grades && st.grades[tpCode] !== undefined && st.grades[tpCode] !== '') {
-                return Number(st.grades[tpCode]);
-            }
-            const codeNum = parseInt(String(tpCode).replace(/\D/g, ''), 10) || 1;
-            return Math.min(98, Math.max(72, 76 + (((idx + codeNum) * 7) % 21)));
-        }
-
-        function renderGradesTable() {
-            const kktp = Number(state.school.kktp) || 75;
-            const filterEl = document.getElementById('grades-smt-filter');
-            const filterVal = filterEl ? filterEl.value : 'all';
-            const tpList = getGradesTpList(filterVal);
-
-            const infoEl = document.getElementById('grades-tp-info');
-            if (infoEl) {
-                infoEl.textContent = `Mata Pelajaran ${state.plan.subject} • Menampilkan ${tpList.length} kolom Tujuan Pembelajaran (TP) dari Menu Perencanaan.`;
-            }
-
-            const gHead = document.getElementById('grades-thead');
-            if (gHead) {
-                const tpHeaders = tpList.map(tp =>
-                    `<th class="p-2.5 w-20 text-center bg-indigo-50/70 text-indigo-900" title="${esc(tp.topic)} — ${esc(tp.desc)}">
-                        <div>TP ${esc(tp.code)}</div>
-                        <div class="text-[9px] font-normal text-indigo-600 normal-case">Smt ${tp.smt}</div>
-                    </th>`
-                ).join('');
-
-                gHead.innerHTML = `<tr>
-                    <th class="p-2.5 w-10 text-center">No</th>
-                    <th class="p-2.5 min-w-[190px]">Nama Siswa</th>
-                    ${tpHeaders}
-                    <th class="p-2.5 w-20 text-center">STS</th>
-                    <th class="p-2.5 w-20 text-center">SAS</th>
-                    <th class="p-2.5 w-20 text-center">Rata-rata</th>
-                    <th class="p-2.5 w-32 text-center">Status KKTP</th>
-                    <th class="p-2.5 w-24 text-center">Aksi</th>
-                </tr>`;
-            }
-
-            const gBody = document.getElementById('grades-tbody');
-            gBody.innerHTML = state.students.map((st, idx) => {
-                if (!st.grades) st.grades = {};
-                const tpScores = tpList.map(tp => {
-                    const val = getStudentDefaultTpScore(st, idx, tp.code);
-                    st.grades[tp.code] = val;
-                    return { code: tp.code, val };
-                });
-
-                const sts = Number(st.grades.sts ?? 80);
-                const sas = Number(st.grades.sas ?? 80);
-                const allScores = [...tpScores.map(x => x.val), sts, sas];
-                const avg = allScores.length > 0
-                    ? Math.round(allScores.reduce((acc, cur) => acc + cur, 0) / allScores.length)
-                    : 0;
-                const isTuntas = avg >= kktp;
-
-                const tpCells = tpScores.map(item =>
-                    `<td class="p-2 text-center bg-indigo-50/20"><input type="number" min="0" max="100" value="${item.val}" onchange="updGrade(${idx}, '${esc(item.code)}', Number(this.value))" class="w-14 border border-slate-200 rounded-lg px-1 py-1 text-center font-medium"></td>`
-                ).join('');
-
-                return `<tr class="hover:bg-slate-50">
-                    <td class="p-2 text-center font-bold text-slate-600">${idx + 1}</td>
-                    <td class="p-2 font-semibold">${esc(st.name)}</td>
-                    ${tpCells}
-                    <td class="p-2 text-center"><input type="number" min="0" max="100" value="${sts}" onchange="updGrade(${idx}, 'sts', Number(this.value))" class="w-14 border border-slate-200 rounded-lg px-1 py-1 text-center"></td>
-                    <td class="p-2 text-center"><input type="number" min="0" max="100" value="${sas}" onchange="updGrade(${idx}, 'sas', Number(this.value))" class="w-14 border border-slate-200 rounded-lg px-1 py-1 text-center"></td>
-                    <td class="p-2 text-center font-extrabold text-indigo-700">${avg}</td>
-                    <td class="p-2 text-center">
-                        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${isTuntas ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
-                            ${isTuntas ? (avg >= 90 ? 'Pengayaan' : 'Tuntas') : 'Remedial'}
-                        </span>
-                    </td>
-                    <td class="p-2 text-center">
-                        <button onclick="openStudentMiniReport('${st.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold hover:bg-indigo-100">Rapor</button>
-                    </td>
-                </tr>`;
-            }).join('');
-        }
-
-        function updGrade(idx, key, val) {
-            if (!state.students[idx].grades) state.students[idx].grades = {};
-            state.students[idx].grades[key] = val;
-            saveState();
-            renderGradesTable();
-        }
-
-        function exportGradesXls() {
-            const kktp = Number(state.school.kktp) || 75;
-            const filterEl = document.getElementById('grades-smt-filter');
-            const filterVal = filterEl ? filterEl.value : 'all';
-            const tpList = getGradesTpList(filterVal);
-
-            const tpTh = tpList.map(tp => `<th>TP ${esc(tp.code)} (Smt ${tp.smt})</th>`).join('');
-            const html = `<html><head><meta charset="utf-8"></head><body>
-                <h3>REKAP NILAI & KETUNTASAN (${esc(state.plan.subject)} - ${esc(state.school.name)})</h3>
-                <table border="1">
-                    <tr><th>No</th><th>NISN</th><th>Nama Siswa</th>${tpTh}<th>STS</th><th>SAS</th><th>Rata-rata</th><th>Status KKTP (${kktp})</th></tr>
-                    ${state.students.map((st, i) => {
-                        const g = st.grades || {};
-                        const tpVals = tpList.map(tp => getStudentDefaultTpScore(st, i, tp.code));
-                        const sts = Number(g.sts ?? 80);
-                        const sas = Number(g.sas ?? 80);
-                        const allScores = [...tpVals, sts, sas];
-                        const avg = allScores.length > 0 ? Math.round(allScores.reduce((a, b) => a + b, 0) / allScores.length) : 0;
-                        const tpTd = tpVals.map(v => `<td>${v}</td>`).join('');
-                        return `<tr><td>${i + 1}</td><td>${esc(st.nisn)}</td><td>${esc(st.name)}</td>${tpTd}<td>${sts}</td><td>${sas}</td><td>${avg}</td><td>${avg >= kktp ? 'Tuntas' : 'Perlu Remedial'}</td></tr>`;
-                    }).join('')}
-                </table></body></html>`;
-            const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel' });
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = `Rekap_Nilai_${state.plan.subject}_${state.school.grade}.xls`;
-            a.click();
-            toast('File Excel Rekap Nilai berhasil diunduh.');
         }
 
         /* ================= ANALISIS BUTIR SOAL OTOMATIS ================= */
