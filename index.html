@@ -160,6 +160,40 @@
         </div>
     </div>
 
+    <!-- Modal Preview Cetak RPM (A4 & F4) -->
+    <div id="rpm-preview-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/75 p-3 sm:p-5 no-print">
+        <div class="bg-slate-200 rounded-2xl border border-slate-300 shadow-2xl max-w-5xl w-full max-h-[94vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div class="flex flex-wrap items-center gap-3">
+                    <h3 class="font-bold text-sm">Preview Cetak RPM</h3>
+                    <div class="inline-flex items-center bg-slate-800 p-1 rounded-xl gap-1">
+                        <button type="button" id="btn-paper-a4" onclick="setRpmPreviewPaper('A4')" class="px-3 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white transition-colors">
+                            A4 (210 &times; 297 mm)
+                        </button>
+                        <button type="button" id="btn-paper-f4" onclick="setRpmPreviewPaper('F4')" class="px-3 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition-colors">
+                            F4 / Folio (215 &times; 330 mm)
+                        </button>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="printRpmFromPreview()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">
+                        Cetak / Simpan PDF
+                    </button>
+                    <button type="button" onclick="exportDeviceWord()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">
+                        Download Word
+                    </button>
+                    <button type="button" onclick="closeRpmPreviewModal()" class="text-white/80 hover:text-white font-bold text-xl px-1.5 leading-none">&times;</button>
+                </div>
+            </div>
+            <div class="flex-1 overflow-auto p-4 sm:p-6">
+                <div id="rpm-preview-paper-label" class="text-center text-[11px] font-bold text-slate-600 mb-3">
+                    Ukuran Kertas: A4 Portrait (210 &times; 297 mm) &bull; Margin 14 mm
+                </div>
+                <div id="rpm-preview-sheet" class="bg-white mx-auto shadow-xl border border-slate-300 text-slate-900" style="width: 210mm; min-height: 297mm; padding: 14mm; font-family: 'Times New Roman', Times, serif; box-sizing: border-box;"></div>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Impor Copy-Paste Data Siswa dari Spreadsheet -->
     <div id="paste-students-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4 no-print">
         <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden">
@@ -555,6 +589,9 @@
                         </button>
                     </div>
                     <div class="flex flex-wrap gap-2">
+                        <button onclick="openRpmPreviewModal()" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-xs">
+                            Preview &amp; Cetak (A4 / F4)
+                        </button>
                         <button onclick="copyRpmToClipboard()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-xs">
                             Salin Rapi ke Word / Google Docs
                         </button>
@@ -650,15 +687,15 @@
                         <span class="block font-extrabold text-indigo-900">B. KEGIATAN INTI (Siklus Pengalaman Belajar Mendalam — Rincian Guru & Siswa)</span>
                         <div>
                             <label class="block font-bold text-indigo-800 mb-1">1. Pengalaman Memahami (Eksplorasi Konsep / Materi Esensial)</label>
-                            <textarea rows="4" id="dev-understand" oninput="saveDeviceField('understand', this.value)" class="w-full rounded-xl border border-indigo-200 bg-white p-2.5 leading-relaxed"></textarea>
+                            <textarea rows="9" id="dev-understand" oninput="saveDeviceField('understand', this.value)" class="w-full rounded-xl border border-indigo-200 bg-white p-2.5 leading-relaxed"></textarea>
                         </div>
                         <div>
                             <label class="block font-bold text-indigo-800 mb-1">2. Pengalaman Mengaplikasi (Penerapan Konsep / Praktik / Unjuk Kerja Diferensiasi)</label>
-                            <textarea rows="4" id="dev-apply" oninput="saveDeviceField('apply', this.value)" class="w-full rounded-xl border border-indigo-200 bg-white p-2.5 leading-relaxed"></textarea>
+                            <textarea rows="11" id="dev-apply" oninput="saveDeviceField('apply', this.value)" class="w-full rounded-xl border border-indigo-200 bg-white p-2.5 leading-relaxed"></textarea>
                         </div>
                         <div>
                             <label class="block font-bold text-indigo-800 mb-1">3. Pengalaman Merefleksi (Refleksi Kritis Siswa atas Proses Belajar)</label>
-                            <textarea rows="3" id="dev-reflect" oninput="saveDeviceField('reflect', this.value)" class="w-full rounded-xl border border-indigo-200 bg-white p-2.5 leading-relaxed"></textarea>
+                            <textarea rows="7" id="dev-reflect" oninput="saveDeviceField('reflect', this.value)" class="w-full rounded-xl border border-indigo-200 bg-white p-2.5 leading-relaxed"></textarea>
                         </div>
                     </div>
 
@@ -1354,7 +1391,7 @@
                 teacherName: "Bayu Prabowo, S.Pd",
                 teacherNip: "199607282024211007",
                 principalName: "Endang Pujiwatiningsih, S.Pd.SD., M.Si",
-                principalNip: "19670918 199303 1 006",
+                principalNip: "196709181993031006",
                 phase: "Fase C",
                 grade: "Kelas 6",
                 year: "2026/2027",
@@ -1896,9 +1933,9 @@
                 meaningful: "Mengaitkan langsung topik pembelajaran dengan pengalaman nyata siswa di rumah dan lingkungan Desa Jambu.",
                 joyful: "Menggunakan permainan edukatif, eksplorasi alat peraga konkret, dan presentasi kreatif sesuai minat kelompok.",
                 open: "Guru: Memberi salam, mengajak berdoa, mengecek kehadiran, melakukan apersepsi kontekstual, dan menyampaikan tujuan pembelajaran.\nSiswa: Menjawab salam, berdoa dengan khidmat, merespons pertanyaan pemantik dari pengalaman sehari-hari, dan menyimak tujuan belajar.",
-                understand: "Guru: Menampilkan media visual/video singkat dan memfasilitasi diskusi eksplorasi konsep utama dari Buku Teks SIBI 2026.\nSiswa: Mengamati sumber belajar, mencatat kata kunci penting, dan bertanya jawab untuk membangun pemahaman konsep.",
-                apply: "Guru: Membagikan 3 jenis LKPD Terdiferensiasi (Visual, Auditori, Kinestetik) dan membimbing kerja kelompok.\nSiswa: Berkolaborasi menyelesaikan tantangan proyek/simulasi sesuai gaya belajar kelompoknya dan mempresentasikan hasilnya.",
-                reflect: "Guru: Memandu sesi refleksi kritis menggunakan pertanyaan terbuka tentang proses belajar dan meluruskan miskonsepsi.\nSiswa: Menyampaikan hal baru yang dipahami, tantangan yang dihadapi, serta rencana penerapan dalam kehidupan sehari-hari.",
+                understand: `[Tahap Memahami — Berkesadaran & Bermakna | ± 20 Menit]\n1. Stimulasi & Mindful Pause\n   - Guru: Menampilkan gambar/video/alat peraga nyata terkait "${tp.topic}" dan mengajak siswa berhenti sejenak (30 detik) untuk fokus mengamati fenomena tersebut.\n   - Siswa: Mengamati media secara saksama tanpa terburu-buru, lalu menuliskan 1 pertanyaan "Mengapa/Bagaimana" di sticky note atau buku catatan.\n2. Eksplorasi Terbimbing (Buku Teks SIBI 2026)\n   - Guru: Membagi bahan bacaan inti sesuai topik, lalu memandu identifikasi 3-4 kata kunci penting dengan metode Think-Pair-Share.\n   - Siswa: Membaca mandiri (5 menit), berdiskusi berpasangan untuk merumuskan arti kata kunci dengan bahasa sendiri, dan membandingkan temuan dengan teman.\n3. Pemetaan Konsep & Verifikasi Awal\n   - Guru: Menyusun kerangka peta konsep di papan tulis dari jawaban siswa serta mengonfirmasi pemahaman awal tanpa langsung menghakimi kesalahan.\n   - Siswa: Berpartisipasi menjawab pertanyaan pemantik dan melengkapi bagan konsep dasar di buku tulis masing-masing.`,
+                apply: `[Tahap Mengaplikasi — Bermakna & Menggembirakan | ± 30 Menit]\n1. Pembagian Kelompok & LKPD Terdiferensiasi\n   - Guru: Mengelompokkan ${state.students.length} siswa sesuai profil gaya belajar (Visual: ${vis.length}, Auditori: ${aud.length}, Kinestetik: ${kin.length}) dan membagikan LKPD beserta rubrik penilaian.\n   - Siswa: Duduk bersama kelompoknya, membagi peran (ketua, pencatat, penyaji, pengatur waktu), dan membaca instruksi LKPD bersama.\n2. Aktivitas Praktik / Unjuk Kerja (6C: Kolaborasi & Kreativitas)\n   - Guru: Berkeliling melakukan scaffolding (pendampingan bertahap) dan mencatat keaktifan proses siswa pada lembar observasi.\n   - Siswa Visual: Membuat peta pikiran/poster infografis berwarna lengkap dengan alur sebab-akibat terkait "${tp.topic}".\n   - Siswa Auditori: Menyusun skenario dialog/penjelasan lisan berdurasi 2-3 menit dan berlatih menyampaikannya secara runtut.\n   - Siswa Kinestetik: Merakit/memperagakan simulasi konkret menggunakan alat peraga sederhana dan mencatat hasil percobaan.\n3. Gallery Walk & Presentasi Interaktif\n   - Guru: Mengatur alur pameran karya (Gallery Walk) atau presentasi singkat (2 menit/kelompok) dan memfasilitasi sesi tanya jawab antar-kelompok.\n   - Siswa: Mempresentasikan hasil karya kelompok, mengunjungi karya kelompok lain, serta menempelkan 1 pujian dan 1 saran konstruktif.`,
+                reflect: `[Tahap Merefleksi — Berkesadaran & Kritis | ± 10 Menit]\n1. Refleksi Kritis Individu (Exit Ticket 3-2-1)\n   - Guru: Membagikan kartu/lembar refleksi singkat berisi panduan: 3 hal baru yang dipahami, 2 hal yang masih membingungkan, 1 aksi nyata yang akan dilakukan di rumah.\n   - Siswa: Mengisi Exit Ticket secara jujur berdasarkan pengalaman belajarnya sendiri.\n2. Diskusi Kelas & Penguatan Konsep\n   - Guru: Meminta 2-3 siswa secara acak membacakan refleksinya, lalu meluruskan miskonsepsi yang masih muncul selama kegiatan mengaplikasi.\n   - Siswa: Mendengarkan tanggapan teman, mengoreksi pemahaman yang kurang tepat, dan menyimpulkan bagaimana "${tp.topic}" bermanfaat dalam keseharian.`, 
                 close: "Guru: Memberikan umpan balik konstruktif, menyimpulkan materi bersama siswa, dan menyampaikan tindak lanjut pertemuan berikutnya.\nSiswa: Mencatat kesimpulan akhir, merapikan alat belajar, dan menutup kegiatan dengan doa.",
                 asmInitial: "Asesmen diagnostik non-kognitif (pemetaan gaya belajar) dan tanya jawab lisan awal untuk mengetahui pengetahuan prasyarat siswa.",
                 asmProcess: "Observasi keaktifan kolaborasi kelompok (skala 1-4) dan penilaian kinerja saat pengerjaan LKPD Terdiferensiasi.",
@@ -1983,14 +2020,67 @@
             const pair = getActiveDevice();
             const s = state.school;
             const tp = pair ? pair.tp : state.plan.atp[0];
-            return `Bertindaklah sebagai Ahli Kurikulum dan Pendidik Profesional. Tolong kembangkan dokumen "Rencana Pembelajaran Mendalam" yang lengkap, detail, dan operasional berdasarkan parameter berikut:
-- Nama Penyusun: ${s.teacherName}
-- Satuan Pendidikan: ${s.name}
-- Fase / Kelas: ${s.phase} / ${s.grade}
-- Semester: Semester ${s.semester} (${s.year})
-- Mata Pelajaran: ${state.plan.subject}
-- Topik / TP: [${tp.code}] ${tp.topic} — ${tp.desc}
-- Profil Peserta Didik: ${state.students.length} siswa SD Negeri Jambu 01.`;
+            const dev = pair ? pair.dev : {};
+            const smtLabel = String(s.semester) === '2' ? 'Genap' : 'Ganjil';
+            const studentCount = state.students.length;
+            const condDefault = studentCount > 0
+                ? `${studentCount} siswa ${s.grade} (${s.phase}) ${s.name} dengan gaya belajar beragam (Visual, Auditori, Kinestetik)`
+                : '[Tolong kembangkan berdasarkan praktik terbaik]';
+
+            return `Bertindaklah sebagai Ahli Kurikulum dan Pendidik Profesional. Tolong kembangkan dokumen "Rencana Pembelajaran Mendalam" yang lengkap, detail, dan operasional berdasarkan kerangka dan parameter yang telah saya tentukan di bawah ini.
+
+Gunakan bahasa yang profesional, format yang rapi, dan pastikan semua elemen saling terintegrasi dengan baik. Sajikan hasilnya agar siap disalin-tempel (copy-paste) dengan rapi ke dalam dokumen Microsoft Word atau Google Docs (gunakan formatting standar seperti Heading, Bold, Bullet points, atau Tabel bila perlu). Jika ada parameter yang kosong, tolong berikan saran atau isi dengan asumsi praktik terbaik yang relevan dengan konteks materi.
+
+=== IDENTITAS PENYUSUN ===
+- Nama Penyusun: ${s.teacherName || 'Bayu Prabowo, S.I.Kom., S.Pd'}
+- Satuan Pendidikan: ${s.name || 'SD NEGERI JAMBU 01'}
+- Fase / Kelas: ${s.phase || 'Fase C'} (${s.grade || 'Kelas 5-6 SD'})
+- Semester: ${smtLabel} (${s.year || '2026/2027'})
+- Mata Pelajaran: ${state.plan.subject || '[Isi Mata Pelajaran]'}
+- Alokasi Waktu: ${dev.duration || '[Isi Alokasi Waktu]'}
+
+=== 1. IDENTIFIKASI ===
+- Kondisi Peserta Didik: ${dev.studentCondition || condDefault}
+- Analisis Materi Pelajaran: ${dev.materialAnalysis || '[Tolong kembangkan analisis materi]'}
+- Dimensi Profil Lulusan yang disasar:
+${dev.graduateProfile || '[Tolong tentukan profil lulusan yang paling relevan]'}
+- Capaian Pembelajaran: ${state.plan.cpText || '[Tolong rumuskan capaian pembelajaran sesuai fase]'}
+- Lintas Disiplin Ilmu: ${dev.crossDiscipline || '[Tolong berikan rekomendasi disiplin ilmu relevan]'}
+- Tujuan Pembelajaran: ${dev.abcdObjective || (tp ? tp.desc : '[Tolong rumuskan tujuan menggunakan prinsip ABCD - Audience, Behavior, Condition, Degree]')}
+- Topik Pembelajaran: ${tp ? `[${tp.code}] ${tp.topic}` : '[Tolong tentukan topik spesifik]'}
+
+=== 2. DESAIN PEMBELAJARAN ===
+- Praktik Pedagogis (Model/Metode): ${dev.pedagogy || '[Tolong sarankan model pembelajaran yang berpusat pada siswa]'}
+- Kemitraan Pembelajaran: ${dev.partnership || '[Tolong sarankan potensi kemitraan]'}
+- Lingkungan Pembelajaran: ${dev.environment || '[Tolong deskripsikan setting ruang/budaya belajar]'}
+- Pemanfaatan Digital: ${dev.digitalTools || '[Tolong sarankan tools digital yang relevan]'}
+
+=== 3. LANGKAH-LANGKAH PEMBELAJARAN (Tolong Generate) ===
+Tolong kembangkan skenario pembelajaran secara otomatis berdasarkan data di atas dengan menerapkan prinsip pembelajaran "Berkesadaran, Bermakna, dan Menggembirakan". Buatlah penjabaran langkah yang operasional dengan struktur berikut:
+- KEGIATAN AWAL: Meliputi orientasi, apersepsi kontekstual, dan motivasi.
+- KEGIATAN INTI (Wajib menjabarkan LANGKAH KONKRET bernomor, estimasi menit, serta rincian aktivitas Guru dan Siswa di setiap sub-tahap):
+  1. Pengalaman Memahami (Eksplorasi konsep/materi):
+     - Langkah 1.1: Stimulasi & Mindful Pause (media konkret/video, pertanyaan pemantik)
+     - Langkah 1.2: Eksplorasi Terbimbing (literasi bahan ajar, diskusi berpasangan / Think-Pair-Share)
+     - Langkah 1.3: Pemetaan Konsep & Verifikasi Pemahaman Awal (bagan/peta konsep bersama)
+  2. Pengalaman Mengaplikasi (Penerapan konsep/praktik/unjuk kerja):
+     - Langkah 2.1: Pembagian Kelompok, Peran Siswa & LKPD Terdiferensiasi (Visual, Auditori, Kinestetik)
+     - Langkah 2.2: Aktivitas Praktik / Pemecahan Masalah / Proyek (sertakan langkah kerja spesifik per gaya belajar & peran scaffolding Guru)
+     - Langkah 2.3: Presentasi Karya / Gallery Walk & Umpan Balik Antar-Kelompok
+  3. Pengalaman Merefleksi (Refleksi kritis siswa atas proses belajar):
+     - Langkah 3.1: Refleksi Individu Tertulis/Lisan (misal metode Exit Ticket 3-2-1)
+     - Langkah 3.2: Diskusi Makna & Penguatan/Pelurusan Miskonsepsi oleh Guru
+- KEGIATAN PENUTUP: Umpan balik yang konstruktif, kesimpulan pembelajaran, dan perencanaan tindak lanjut/pembelajaran selanjutnya.
+(Catatan: Pastikan setiap langkah pada Kegiatan Awal, Inti, dan Penutup benar-benar operasional, berurutan, dan siap langsung dipraktikkan di kelas SD).
+
+=== 4. ASESMEN PEMBELAJARAN (Tolong Generate) ===
+Tolong rancang instrumen dan strategi asesmen yang komprehensif, mencakup:
+- Asesmen Awal Pembelajaran: (Sebutkan metode/tes diagnostik yang digunakan)
+- Asesmen Proses Pembelajaran: (Sebutkan metode asesmen formatif selama pembelajaran)
+- Asesmen Akhir Pembelajaran: (Sebutkan metode asesmen sumatif)
+- Rencana Tindak Lanjut: (Tindakan perbaikan atau pengayaan berdasarkan hasil asesmen)
+
+Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan agar siap disalin-tempel (copy-paste) langsung ke dalam format Microsoft Word atau Google Docs.`;
         }
 
         function openPromptPreviewModal() {
@@ -2064,7 +2154,43 @@
             if (!pair) return '';
             const { tp, dev } = pair;
             const s = state.school;
-            const fmt = (t) => esc(t || '').replace(/\n/g, '<br>');
+
+            const highlightTime = (htmlStr) => htmlStr.replace(
+                /(±\s*\d+(?:\s*[-–]\s*\d+)?\s*(?:menit|detik|jam|JP)(?:\/\w+)?|\d+\s*[x×]\s*\d+\s*(?:menit|detik|JP)|\d+(?:\s*[-–]\s*\d+)?\s*(?:menit|detik)(?:\/\w+)?)/gi,
+                '<span style="background-color:#fef08a; padding:1px 4px; font-weight:bold; border-radius:2px;">$1</span>'
+            );
+
+            const highlightMethod = (htmlStr) => htmlStr.replace(
+                /\b(Project Based Learning \(PjBL\)|Problem Based Learning \(PBL\)|Contextual Teaching and Learning \(CTL\)|Discovery Learning|Inquiry Learning|Game Based Learning|Cooperative Learning|Inkuiri Terbimbing|Pembelajaran Mendalam \(Deep Learning\)|Deep Learning|Think-Pair-Share|Think Pair Share|Gallery Walk|Exit Ticket(?:\s*3-2-1)?|Mindful Pause|Role Playing|Snowball Throwing|Numbered Heads Together|Jigsaw|Scaffolding|Diferensiasi proses dan produk|PjBL|PBL|Ice Breaking|Diskusi berpasangan|Diskusi kelompok|Tanya jawab|Simulasi)\b/gi,
+                '<span style="background-color:#fbcfe8; padding:1px 4px; font-weight:bold; border-radius:2px;">$1</span>'
+            );
+
+            const applyHighlights = (str) => highlightMethod(highlightTime(str));
+
+            const fmt = (t) => applyHighlights(esc(t || '').replace(/\n/g, '<br>'));
+
+            const fmtSteps = (t) => {
+                const lines = String(t || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                return lines.map((raw) => {
+                    const safe = applyHighlights(esc(raw));
+                    if (/^\[.*\]$/.test(raw)) {
+                        const inner = safe.replace(/^\[|\]$/g, '');
+                        return `<div style="background-color:#f1f5f9; border-left:3px solid #334155; padding:3px 7px; margin:0 0 6px 0; font-weight:bold; font-size:10pt;">${inner}</div>`;
+                    }
+                    if (/^\d+\.\s+/.test(raw)) {
+                        return `<div style="margin:6px 0 2px 0; font-weight:bold; line-height:1.4;">${safe}</div>`;
+                    }
+                    if (/^[-•]\s+/.test(raw)) {
+                        const body = safe.replace(/^[-•]\s+/, '').replace(/^((?:Guru|Siswa(?:\s+Visual|\s+Auditori|\s+Kinestetik)?):)/, '<strong>$1</strong>');
+                        return `<div style="margin:1px 0 3px 16px; line-height:1.45; text-align:justify;">&bull; ${body}</div>`;
+                    }
+                    const labeled = safe.replace(/^((?:Guru|Siswa(?:\s+Visual|\s+Auditori|\s+Kinestetik)?):)/, '<strong>$1</strong>');
+                    return `<div style="margin:2px 0 4px 0; line-height:1.45; text-align:justify;">${labeled}</div>`;
+                }).join('');
+            };
+
+            const tdLabel = 'padding:6px 8px; font-weight:bold; width:26%; vertical-align:top; background-color:#f8fafc;';
+            const tdVal = 'padding:6px 8px; vertical-align:top; line-height:1.45;';
 
             return `
                 <div style="border-bottom: 3px double #1e293b; padding-bottom: 8px; margin-bottom: 14px; text-align: center;">
@@ -2073,40 +2199,40 @@
                     <p style="font-size: 9.5pt; margin: 0;">${esc(s.address)}</p>
                 </div>
                 <h3 style="text-align: center; font-size: 13pt; font-weight: bold; text-decoration: underline; margin-bottom: 14px;">RENCANA PEMBELAJARAN MENDALAM (RPM)</h3>
-                <table style="width: 100%; border-collapse: collapse; font-size: 10.5pt; margin-bottom: 14px;" border="1">
-                    <tr><td style="padding:5px; font-weight:bold; width:28%;">Nama Penyusun</td><td style="padding:5px;">${esc(s.teacherName)} (NIP. ${esc(s.teacherNip)})</td></tr>
-                    <tr><td style="padding:5px; font-weight:bold;">Satuan Pendidikan</td><td style="padding:5px;">${esc(s.name)}</td></tr>
-                    <tr><td style="padding:5px; font-weight:bold;">Fase / Kelas / Semester</td><td style="padding:5px;">${esc(s.phase)} / ${esc(s.grade)} / Semester ${esc(s.semester)} (${esc(s.year)})</td></tr>
-                    <tr><td style="padding:5px; font-weight:bold;">Mata Pelajaran / Alokasi</td><td style="padding:5px;">${esc(state.plan.subject)} / ${esc(dev.duration)}</td></tr>
-                    <tr><td style="padding:5px; font-weight:bold;">Topik Pembelajaran</td><td style="padding:5px;"><strong>[${esc(tp.code)}] ${esc(tp.topic)}</strong></td></tr>
+                <table style="width: 100%; border-collapse: collapse; font-size: 10pt; margin-bottom: 14px;" border="1">
+                    <tr><td style="${tdLabel}">Nama Penyusun</td><td style="${tdVal}">${esc(s.teacherName)} (NIP. ${esc(s.teacherNip)})</td></tr>
+                    <tr><td style="${tdLabel}">Satuan Pendidikan</td><td style="${tdVal}">${esc(s.name)}</td></tr>
+                    <tr><td style="${tdLabel}">Fase / Kelas / Semester</td><td style="${tdVal}">${esc(s.phase)} / ${esc(s.grade)} / Semester ${esc(s.semester)} (${esc(s.year)})</td></tr>
+                    <tr><td style="${tdLabel}">Mata Pelajaran / Alokasi</td><td style="${tdVal}">${esc(state.plan.subject)} / ${highlightTime(esc(dev.duration || ''))}</td></tr>
+                    <tr><td style="${tdLabel}">Topik Pembelajaran</td><td style="${tdVal}"><strong>[${esc(tp.code)}] ${esc(tp.topic)}</strong></td></tr>
                 </table>
 
-                <h4>1. IDENTIFIKASI</h4>
-                <table style="width: 100%; border-collapse: collapse; font-size: 10.5pt; margin-bottom: 14px;" border="1">
-                    <tr><td style="padding:5px; font-weight:bold; width:28%;">Kondisi Peserta Didik</td><td style="padding:5px;">${fmt(dev.studentCondition)}</td></tr>
-                    <tr><td style="padding:5px; font-weight:bold;">Analisis Materi</td><td style="padding:5px;">${fmt(dev.materialAnalysis)}</td></tr>
-                    <tr><td style="padding:5px; font-weight:bold;">Dimensi Profil Lulusan</td><td style="padding:5px;">${fmt(dev.graduateProfile)}</td></tr>
-                    <tr><td style="padding:5px; font-weight:bold;">Capaian Pembelajaran</td><td style="padding:5px;">${fmt(state.plan.cpText)}</td></tr>
-                    <tr><td style="padding:5px; font-weight:bold;">Lintas Disiplin Ilmu</td><td style="padding:5px;">${fmt(dev.crossDiscipline)}</td></tr>
-                    <tr><td style="padding:5px; font-weight:bold;">Tujuan Pembelajaran (ABCD)</td><td style="padding:5px;">${fmt(dev.abcdObjective)}</td></tr>
+                <h4 style="margin:12px 0 6px 0; font-size:11pt;">1. IDENTIFIKASI</h4>
+                <table style="width: 100%; border-collapse: collapse; font-size: 10pt; margin-bottom: 14px;" border="1">
+                    <tr><td style="${tdLabel}">Kondisi Peserta Didik</td><td style="${tdVal}">${fmt(dev.studentCondition)}</td></tr>
+                    <tr><td style="${tdLabel}">Analisis Materi</td><td style="${tdVal}">${fmt(dev.materialAnalysis)}</td></tr>
+                    <tr><td style="${tdLabel}">Dimensi Profil Lulusan</td><td style="${tdVal}">${fmt(dev.graduateProfile)}</td></tr>
+                    <tr><td style="${tdLabel}">Capaian Pembelajaran</td><td style="${tdVal}">${fmt(state.plan.cpText)}</td></tr>
+                    <tr><td style="${tdLabel}">Lintas Disiplin Ilmu</td><td style="${tdVal}">${fmt(dev.crossDiscipline)}</td></tr>
+                    <tr><td style="${tdLabel}">Tujuan Pembelajaran (ABCD)</td><td style="${tdVal}">${fmt(dev.abcdObjective)}</td></tr>
                 </table>
 
-                <h4>2. DESAIN PEMBELAJARAN</h4>
-                <table style="width: 100%; border-collapse: collapse; font-size: 10.5pt; margin-bottom: 14px;" border="1">
-                    <tr><td style="padding:5px; font-weight:bold; width:28%;">Praktik Pedagogis</td><td style="padding:5px;">${fmt(dev.pedagogy)}</td></tr>
-                    <tr><td style="padding:5px; font-weight:bold;">Kemitraan Pembelajaran</td><td style="padding:5px;">${fmt(dev.partnership)}</td></tr>
-                    <tr><td style="padding:5px; font-weight:bold;">Lingkungan Pembelajaran</td><td style="padding:5px;">${fmt(dev.environment)}</td></tr>
-                    <tr><td style="padding:5px; font-weight:bold;">Pemanfaatan Digital</td><td style="padding:5px;">${fmt(dev.digitalTools)}</td></tr>
+                <h4 style="margin:12px 0 6px 0; font-size:11pt;">2. DESAIN PEMBELAJARAN</h4>
+                <table style="width: 100%; border-collapse: collapse; font-size: 10pt; margin-bottom: 14px;" border="1">
+                    <tr><td style="${tdLabel}">Praktik Pedagogis</td><td style="${tdVal}">${fmt(dev.pedagogy)}</td></tr>
+                    <tr><td style="${tdLabel}">Kemitraan Pembelajaran</td><td style="${tdVal}">${fmt(dev.partnership)}</td></tr>
+                    <tr><td style="${tdLabel}">Lingkungan Pembelajaran</td><td style="${tdVal}">${fmt(dev.environment)}</td></tr>
+                    <tr><td style="${tdLabel}">Pemanfaatan Digital</td><td style="${tdVal}">${fmt(dev.digitalTools)}</td></tr>
                 </table>
 
-                <h4>3. LANGKAH-LANGKAH PEMBELAJARAN MENDALAM</h4>
-                <table style="width: 100%; border-collapse: collapse; font-size: 10.5pt; margin-bottom: 14px;" border="1">
-                    <tr><td style="padding:5px; font-weight:bold; width:28%;">Prinsip Pembelajaran</td><td style="padding:5px;"><strong>Berkesadaran:</strong> ${fmt(dev.mindful)}<br><strong>Bermakna:</strong> ${fmt(dev.meaningful)}<br><strong>Menggembirakan:</strong> ${fmt(dev.joyful)}</td></tr>
-                    <tr><td style="padding:5px; font-weight:bold;">Kegiatan Awal</td><td style="padding:5px;">${fmt(dev.open)}</td></tr>
-                    <tr><td style="padding:5px; font-weight:bold;">Inti: Memahami</td><td style="padding:5px;">${fmt(dev.understand)}</td></tr>
-                    <tr><td style="padding:5px; font-weight:bold;">Inti: Mengaplikasi</td><td style="padding:5px;">${fmt(dev.apply)}</td></tr>
-                    <tr><td style="padding:5px; font-weight:bold;">Inti: Merefleksi</td><td style="padding:5px;">${fmt(dev.reflect)}</td></tr>
-                    <tr><td style="padding:5px; font-weight:bold;">Kegiatan Penutup</td><td style="padding:5px;">${fmt(dev.close)}</td></tr>
+                <h4 style="margin:12px 0 6px 0; font-size:11pt;">3. LANGKAH-LANGKAH PEMBELAJARAN MENDALAM</h4>
+                <table style="width: 100%; border-collapse: collapse; font-size: 10pt; margin-bottom: 14px;" border="1">
+                    <tr><td style="${tdLabel}">Prinsip Pembelajaran</td><td style="${tdVal}"><strong>Berkesadaran:</strong> ${fmt(dev.mindful)}<br><strong>Bermakna:</strong> ${fmt(dev.meaningful)}<br><strong>Menggembirakan:</strong> ${fmt(dev.joyful)}</td></tr>
+                    <tr><td style="${tdLabel}">Kegiatan Awal</td><td style="${tdVal}">${fmtSteps(dev.open)}</td></tr>
+                    <tr><td style="${tdLabel}">Inti: Memahami</td><td style="${tdVal}">${fmtSteps(dev.understand)}</td></tr>
+                    <tr><td style="${tdLabel}">Inti: Mengaplikasi</td><td style="${tdVal}">${fmtSteps(dev.apply)}</td></tr>
+                    <tr><td style="${tdLabel}">Inti: Merefleksi</td><td style="${tdVal}">${fmtSteps(dev.reflect)}</td></tr>
+                    <tr><td style="${tdLabel}">Kegiatan Penutup</td><td style="${tdVal}">${fmtSteps(dev.close)}</td></tr>
                 </table>
 
                 <h4>4. ASESMEN PEMBELAJARAN & LAMPIRAN LKPD</h4>
@@ -2122,7 +2248,7 @@
 
                 <table style="width: 100%; text-align: center; font-size: 10.5pt; margin-top: 20px;">
                     <tr>
-                        <td style="width: 50%; vertical-align: top;">Mengetahui,<br>Kepala Sekolah<div style="height: 60px;"></div><u><strong>${esc(s.principalName)}</strong></u><br>NIP. ${esc(s.principalNip)}</td>
+                        <td style="width: 50%; vertical-align: top;">Mengetahui,<br>Kepala Sekolah<div style="height: 60px;"></div><u><strong>${esc(s.principalName)}</strong></u><br>NIP. ${esc(String(s.principalNip || '').replace(/\s+/g, ''))}</td>
                         <td style="width: 50%; vertical-align: top;">Jambu, 2026<br>Guru Kelas<div style="height: 60px;"></div><u><strong>${esc(s.teacherName)}</strong></u><br>NIP. ${esc(s.teacherNip)}</td>
                     </tr>
                 </table>
@@ -2143,6 +2269,56 @@
             toast('Dokumen RPM lengkap beserta tabel berhasil disalin! Siap paste ke Word/Docs.');
         }
 
+        let activeRpmPaperSize = 'A4';
+
+        function openRpmPreviewModal() {
+            const modal = document.getElementById('rpm-preview-modal');
+            const sheet = document.getElementById('rpm-preview-sheet');
+            if (!modal || !sheet) return;
+            sheet.innerHTML = buildRpmHtmlDocument();
+            setRpmPreviewPaper(activeRpmPaperSize);
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeRpmPreviewModal() {
+            const modal = document.getElementById('rpm-preview-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function setRpmPreviewPaper(size) {
+            activeRpmPaperSize = size === 'F4' ? 'F4' : 'A4';
+            const sheet = document.getElementById('rpm-preview-sheet');
+            const label = document.getElementById('rpm-preview-paper-label');
+            const btnA4 = document.getElementById('btn-paper-a4');
+            const btnF4 = document.getElementById('btn-paper-f4');
+
+            if (activeRpmPaperSize === 'F4') {
+                if (sheet) { sheet.style.width = '215mm'; sheet.style.minHeight = '330mm'; sheet.style.padding = '14mm'; }
+                if (label) label.textContent = 'Ukuran Kertas: F4 / Folio Portrait (215 × 330 mm) • Margin 14 mm';
+                if (btnF4) btnF4.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white transition-colors';
+                if (btnA4) btnA4.className = 'px-3 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition-colors';
+            } else {
+                if (sheet) { sheet.style.width = '210mm'; sheet.style.minHeight = '297mm'; sheet.style.padding = '14mm'; }
+                if (label) label.textContent = 'Ukuran Kertas: A4 Portrait (210 × 297 mm) • Margin 14 mm';
+                if (btnA4) btnA4.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white transition-colors';
+                if (btnF4) btnF4.className = 'px-3 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition-colors';
+            }
+        }
+
+        function printRpmFromPreview() {
+            const pair = getActiveDevice();
+            const tpCode = pair ? pair.tp.code : '6.1';
+            openPdfPrintPreview(
+                `RPM ${state.plan.subject} [${tpCode}] (${activeRpmPaperSize})`,
+                buildRpmHtmlDocument(),
+                `RPM_${state.plan.subject}_${tpCode}_${activeRpmPaperSize}`,
+                activeRpmPaperSize === 'F4' ? 'f4' : 'portrait'
+            );
+        }
+
         function exportDeviceWord() {
             const pair = getActiveDevice();
             const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'></head><body style="font-family:'Times New Roman',serif;">${buildRpmHtmlDocument()}</body></html>`;
@@ -2156,6 +2332,7 @@
 
         /* ================= INISIALISASI APLIKASI ================= */
         function initApp() {
+            if (state.school && state.school.principalNip) state.school.principalNip = String(state.school.principalNip).replace(/\s+/g, '');
             checkAuthLock();
             loadApiCfgUI();
             bindSchoolInputs();
@@ -2341,7 +2518,7 @@
                 </table>
                 <table style="width: 100%; text-align: center; font-size: 10pt; margin-top: 24px;">
                     <tr>
-                        <td style="width: 50%; vertical-align: top;">Mengetahui,<br>Kepala Sekolah<div style="height: 55px;"></div><u><strong>${esc(s.principalName)}</strong></u><br>NIP. ${esc(s.principalNip)}</td>
+                        <td style="width: 50%; vertical-align: top;">Mengetahui,<br>Kepala Sekolah<div style="height: 55px;"></div><u><strong>${esc(s.principalName)}</strong></u><br>NIP. ${esc(String(s.principalNip || '').replace(/\s+/g, ''))}</td>
                         <td style="width: 50%; vertical-align: top;">Jambu, 2026<br>Guru Kelas<div style="height: 55px;"></div><u><strong>${esc(s.teacherName)}</strong></u><br>NIP. ${esc(s.teacherNip)}</td>
                     </tr>
                 </table>
@@ -2405,7 +2582,7 @@
                 </table>
                 <table style="width: 100%; text-align: center; font-size: 10pt; margin-top: 20px;">
                     <tr>
-                        <td style="width: 50%; vertical-align: top;">Mengetahui,<br>Kepala Sekolah<div style="height: 55px;"></div><u><strong>${esc(s.principalName)}</strong></u><br>NIP. ${esc(s.principalNip)}</td>
+                        <td style="width: 50%; vertical-align: top;">Mengetahui,<br>Kepala Sekolah<div style="height: 55px;"></div><u><strong>${esc(s.principalName)}</strong></u><br>NIP. ${esc(String(s.principalNip || '').replace(/\s+/g, ''))}</td>
                         <td style="width: 50%; vertical-align: top;">Jambu, 2026<br>Guru Kelas<div style="height: 55px;"></div><u><strong>${esc(s.teacherName)}</strong></u><br>NIP. ${esc(s.teacherNip)}</td>
                     </tr>
                 </table>
@@ -2519,7 +2696,7 @@
                 <p style="font-size: 7.5pt; margin: 0 0 8px 0;">Keterangan: <strong>H</strong> = Hadir, <strong>S</strong> = Sakit, <strong>I</strong> = Izin, <strong>A</strong> = Tanpa Keterangan (Alpa)</p>
                 <table style="width: 100%; text-align: center; font-size: 9pt; margin-top: 8px;">
                     <tr>
-                        <td style="width: 50%; vertical-align: top;">Mengetahui,<br>Kepala Sekolah<div style="height: 42px;"></div><u><strong>${esc(s.principalName)}</strong></u><br>NIP. ${esc(s.principalNip)}</td>
+                        <td style="width: 50%; vertical-align: top;">Mengetahui,<br>Kepala Sekolah<div style="height: 42px;"></div><u><strong>${esc(s.principalName)}</strong></u><br>NIP. ${esc(String(s.principalNip || '').replace(/\s+/g, ''))}</td>
                         <td style="width: 50%; vertical-align: top;">Jambu, ${daysInMonth} ${esc(monthLabel)}<br>Guru Kelas<div style="height: 42px;"></div><u><strong>${esc(s.teacherName)}</strong></u><br>NIP. ${esc(s.teacherNip)}</td>
                     </tr>
                 </table>
@@ -2551,9 +2728,11 @@
 
         function openPdfPrintPreview(title, contentHtml, filenameBase, orientation = 'portrait') {
             const isLandscape = orientation === 'landscape';
-            const sheetWidth = isLandscape ? '297mm' : '210mm';
+            const isF4 = orientation === 'f4';
+            const sheetWidth = isLandscape ? '297mm' : (isF4 ? '215mm' : '210mm');
             const sheetPadding = isLandscape ? '8mm 10mm' : '14mm';
             const pageMargin = isLandscape ? '8mm' : '14mm';
+            const pageSizeCss = isF4 ? '215mm 330mm' : `A4 ${orientation}`;
 
             const fullDoc = `<!DOCTYPE html>
 <html lang="id">
@@ -2561,7 +2740,7 @@
 <meta charset="utf-8">
 <title>${esc(title)}</title>
 <style>
-    @page { size: A4 ${orientation}; margin: ${pageMargin}; }
+    @page { size: ${pageSizeCss}; margin: ${pageMargin}; }
     body { font-family: 'Times New Roman', Times, serif; color: #0f172a; margin: 0; padding: 16px; background: #e2e8f0; }
     .toolbar { position: sticky; top: 0; z-index: 100; background: #1e293b; color: #fff; padding: 10px 18px; border-radius: 10px; margin: 0 auto 14px auto; max-width: ${sheetWidth}; display: flex; align-items: center; justify-content: space-between; font-family: sans-serif; font-size: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
     .toolbar button { background: #10b981; color: #fff; border: none; padding: 7px 14px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; }
