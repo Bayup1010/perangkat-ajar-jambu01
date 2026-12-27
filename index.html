@@ -2377,14 +2377,17 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
             toast('Dokumen RPM lengkap beserta tabel berhasil disalin! Siap paste ke Word/Docs.');
         }
 
+        const DEFAULT_GDOCS_URL = 'https://script.google.com/macros/s/AKfycbzSgMwatPxVjQRI_9uS1Z4shpiolTtuh9zJL5zggPtbNgM7xs1Hb98f1_QYDOK2bCSfkA/exec';
+        const DEFAULT_GDOCS_FOLDER_ID = '1k-q-mZbgmH92JYGC9EjrnlydFY2sBIKg';
+
         async function saveRpmToGoogleDocs() {
             const pair = getActiveDevice();
             const tpCode = pair ? pair.tp.code : '6.1';
             const docTitle = `RPM ${state.plan.subject} [${tpCode}] - ${state.school.name}`;
             const htmlContent = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(docTitle)}</title></head><body style="font-family:'Times New Roman',serif;">${buildRpmHtmlDocument()}</body></html>`;
 
-            const gasUrl = (localStorage.getItem('educraft_2026_gdocs_url') || '').trim();
-            const folderId = (localStorage.getItem('educraft_2026_gdocs_folder') || '').trim();
+            const gasUrl = (localStorage.getItem('educraft_2026_gdocs_url') || DEFAULT_GDOCS_URL).trim();
+            const folderId = (localStorage.getItem('educraft_2026_gdocs_folder') || DEFAULT_GDOCS_FOLDER_ID).trim();
 
             if (gasUrl) {
                 toast(`Mengirim RPM [${tpCode}] langsung ke Google Drive...`, 'info');
@@ -2546,7 +2549,7 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
             ].join('\n');
 
             saveState();
-            renderActiveDevice();
+            loadActiveDeviceToForm();
 
             if (refreshModal) {
                 const sheet = document.getElementById('lkpd-preview-sheet');
@@ -3571,8 +3574,8 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
             document.getElementById('cfg-demo-mode').checked = demo;
             const gUrlEl = document.getElementById('cfg-gdocs-url');
             const gFldEl = document.getElementById('cfg-gdocs-folder');
-            if (gUrlEl) gUrlEl.value = localStorage.getItem('educraft_2026_gdocs_url') || '';
-            if (gFldEl) gFldEl.value = localStorage.getItem('educraft_2026_gdocs_folder') || '';
+            if (gUrlEl) gUrlEl.value = localStorage.getItem('educraft_2026_gdocs_url') || DEFAULT_GDOCS_URL;
+            if (gFldEl) gFldEl.value = localStorage.getItem('educraft_2026_gdocs_folder') || DEFAULT_GDOCS_FOLDER_ID;
             document.getElementById('btn-api-badge').textContent = (!demo && key) ? 'AI: Gemini Live' : 'AI: Mode Bawaan';
         }
         function saveApiCfg() {
