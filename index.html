@@ -133,6 +133,19 @@
                     <input type="checkbox" id="cfg-demo-mode" checked onchange="saveApiCfg()" class="accent-indigo-600">
                     Gunakan Mode Cerdas Bawaan (Tanpa API Key)
                 </label>
+                <div class="pt-3 border-t border-slate-200 space-y-2.5">
+                    <div class="font-bold text-slate-800">Tautan Otomatis Google Docs (Apps Script)</div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">URL Web App Google Apps Script</label>
+                        <input type="url" id="cfg-gdocs-url" placeholder="https://script.google.com/macros/s/.../exec" onchange="saveApiCfg()"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:ring-2 focus:ring-sky-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">ID Folder Google Drive (Opsional)</label>
+                        <input type="text" id="cfg-gdocs-folder" placeholder="Kosongkan untuk simpan di Drive utama" onchange="saveApiCfg()"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:ring-2 focus:ring-sky-500 outline-none">
+                    </div>
+                </div>
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
                 <button onclick="closeApiModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2 rounded-xl">Simpan & Tutup</button>
@@ -178,6 +191,9 @@
                 <div class="flex items-center gap-2">
                     <button type="button" onclick="printRpmFromPreview()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">
                         Cetak / Simpan PDF
+                    </button>
+                    <button type="button" onclick="saveRpmToGoogleDocs()" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold">
+                        Google Docs
                     </button>
                     <button type="button" onclick="exportDeviceWord()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">
                         Download Word
@@ -594,6 +610,9 @@
                         </button>
                         <button onclick="copyRpmToClipboard()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-xs">
                             Salin Rapi ke Word / Google Docs
+                        </button>
+                        <button onclick="saveRpmToGoogleDocs()" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-xs">
+                            Ubah ke Google Docs
                         </button>
                         <button onclick="exportDeviceWord()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs">
                             Download Word (.doc)
@@ -2269,6 +2288,68 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
             toast('Dokumen RPM lengkap beserta tabel berhasil disalin! Siap paste ke Word/Docs.');
         }
 
+        async function saveRpmToGoogleDocs() {
+            const pair = getActiveDevice();
+            const tpCode = pair ? pair.tp.code : '6.1';
+            const docTitle = `RPM ${state.plan.subject} [${tpCode}] - ${state.school.name}`;
+            const htmlContent = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(docTitle)}</title></head><body style="font-family:'Times New Roman',serif;">${buildRpmHtmlDocument()}</body></html>`;
+
+            const gasUrl = (localStorage.getItem('educraft_2026_gdocs_url') || '').trim();
+            const folderId = (localStorage.getItem('educraft_2026_gdocs_folder') || '').trim();
+
+            if (gasUrl) {
+                toast(`Mengirim RPM [${tpCode}] langsung ke Google Drive...`, 'info');
+                try {
+                    const res = await fetch(gasUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({ title: docTitle, html: htmlContent, folderId })
+                    });
+                    const data = await res.json();
+                    if (data && data.status === 'ok' && data.url) {
+                        toast(`Berhasil! File Google Docs "${docTitle}" dibuat di Drive.`, 'success');
+                        window.open(data.url, '_blank', 'noopener');
+                        return;
+                    }
+                    throw new Error(data?.message || 'Respons server tidak sesuai.');
+                } catch (err) {
+                    console.error(err);
+                    toast(`Gagal kirim otomatis (${err.message}). Beralih ke salin manual.`, 'error');
+                }
+            }
+
+            const copyFallback = () => {
+                const container = document.createElement('div');
+                container.innerHTML = buildRpmHtmlDocument();
+                container.style.position = 'fixed';
+                container.style.left = '-9999px';
+                document.body.appendChild(container);
+                const range = document.createRange();
+                range.selectNode(container);
+                window.getSelection().removeAllRanges();
+                window.getSelection().addRange(range);
+                try { document.execCommand('copy'); } catch (e) {}
+                window.getSelection().removeAllRanges();
+                document.body.removeChild(container);
+            };
+
+            if (navigator.clipboard && window.ClipboardItem) {
+                const htmlBlob = new Blob([htmlContent], { type: 'text/html' });
+                const textBlob = new Blob([buildRpmPromptText()], { type: 'text/plain' });
+                navigator.clipboard.write([new ClipboardItem({ 'text/html': htmlBlob, 'text/plain': textBlob })])
+                    .catch(copyFallback);
+            } else {
+                copyFallback();
+            }
+
+            const win = window.open('https://docs.google.com/document/create', '_blank', 'noopener');
+            if (win) {
+                toast(`RPM [${tpCode}] tersalin rapi! Tekan Ctrl+V di Google Docs baru (atau isi URL Apps Script di Pengaturan AI agar otomatis).`, 'info');
+            } else {
+                toast(`RPM [${tpCode}] tersalin rapi! Buka docs.google.com/document/create lalu tekan Ctrl+V.`, 'info');
+            }
+        }
+
         let activeRpmPaperSize = 'A4';
 
         function openRpmPreviewModal() {
@@ -3065,6 +3146,10 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
             document.getElementById('cfg-api-key').value = key;
             document.getElementById('cfg-model').value = model;
             document.getElementById('cfg-demo-mode').checked = demo;
+            const gUrlEl = document.getElementById('cfg-gdocs-url');
+            const gFldEl = document.getElementById('cfg-gdocs-folder');
+            if (gUrlEl) gUrlEl.value = localStorage.getItem('educraft_2026_gdocs_url') || '';
+            if (gFldEl) gFldEl.value = localStorage.getItem('educraft_2026_gdocs_folder') || '';
             document.getElementById('btn-api-badge').textContent = (!demo && key) ? 'AI: Gemini Live' : 'AI: Mode Bawaan';
         }
         function saveApiCfg() {
@@ -3074,6 +3159,10 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
             localStorage.setItem('educraft_2026_key', key);
             localStorage.setItem('educraft_2026_model', model);
             localStorage.setItem('educraft_2026_demo', demo);
+            const gUrl = document.getElementById('cfg-gdocs-url')?.value.trim() || '';
+            const gFld = document.getElementById('cfg-gdocs-folder')?.value.trim() || '';
+            localStorage.setItem('educraft_2026_gdocs_url', gUrl);
+            localStorage.setItem('educraft_2026_gdocs_folder', gFld);
             document.getElementById('btn-api-badge').textContent = (!demo && key) ? 'AI: Gemini Live' : 'AI: Mode Bawaan';
         }
     </script>
