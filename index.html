@@ -210,6 +210,45 @@
         </div>
     </div>
 
+    <!-- Modal Preview & Cetak LKPD Otomatis (A4 / F4) -->
+    <div id="lkpd-preview-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/75 p-3 sm:p-5 no-print">
+        <div class="bg-slate-200 rounded-2xl border border-slate-300 shadow-2xl max-w-5xl w-full max-h-[94vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <h3 class="font-bold text-sm">Preview &amp; Cetak LKPD</h3>
+                    <div class="inline-flex items-center bg-slate-800 p-1 rounded-xl gap-1">
+                        <button type="button" id="btn-lkpd-mode-all" onclick="setLkpdPreviewMode('all')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition-colors">Semua (3 Hal)</button>
+                        <button type="button" id="btn-lkpd-mode-visual" onclick="setLkpdPreviewMode('visual')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition-colors">Visual</button>
+                        <button type="button" id="btn-lkpd-mode-auditory" onclick="setLkpdPreviewMode('auditory')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition-colors">Auditori</button>
+                        <button type="button" id="btn-lkpd-mode-kinesthetic" onclick="setLkpdPreviewMode('kinesthetic')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition-colors">Kinestetik</button>
+                    </div>
+                    <div class="inline-flex items-center bg-slate-800 p-1 rounded-xl gap-1">
+                        <button type="button" id="btn-lkpd-paper-a4" onclick="setLkpdPreviewPaper('A4')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white transition-colors">A4</button>
+                        <button type="button" id="btn-lkpd-paper-f4" onclick="setLkpdPreviewPaper('F4')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition-colors">F4 / Folio</button>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="generateLkpdFromTpAndModule(true)" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">
+                        Buat Ulang Otomatis
+                    </button>
+                    <button type="button" onclick="printLkpdFromPreview()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">
+                        Cetak / Simpan PDF
+                    </button>
+                    <button type="button" onclick="exportLkpdWord()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">
+                        Download Word
+                    </button>
+                    <button type="button" onclick="closeLkpdPreviewModal()" class="text-white/80 hover:text-white font-bold text-xl px-1.5 leading-none">&times;</button>
+                </div>
+            </div>
+            <div class="flex-1 overflow-auto p-4 sm:p-6">
+                <div id="lkpd-preview-paper-label" class="text-center text-[11px] font-bold text-slate-600 mb-3">
+                    Ukuran Kertas: A4 Portrait (210 &times; 297 mm) &bull; Margin 14 mm
+                </div>
+                <div id="lkpd-preview-sheet" class="bg-white mx-auto shadow-xl border border-slate-300 text-slate-900" style="width: 210mm; min-height: 297mm; padding: 14mm; font-family: 'Times New Roman', Times, serif; box-sizing: border-box;"></div>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Impor Copy-Paste Data Siswa dari Spreadsheet -->
     <div id="paste-students-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4 no-print">
         <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden">
@@ -761,34 +800,59 @@
 
             <!-- LAMPIRAN LKPD TERDIFERENSIASI -->
             <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-                    <h3 class="font-extrabold text-base text-slate-900">5. LAMPIRAN LKPD TERDIFERENSIASI (Sesuai Profil Gaya Belajar 31 Siswa)</h3>
-                    <span id="lkpd-group-badge" class="text-xs font-bold text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full"></span>
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h3 class="font-extrabold text-base text-slate-900">5. LAMPIRAN LKPD TERDIFERENSIASI (Otomatis dari TP &amp; Modul Ajar)</h3>
+                        <span id="lkpd-group-badge" class="text-xs font-bold text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full"></span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="generateLkpdFromTpAndModule(false)" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-xs transition-colors">
+                            Buat LKPD Otomatis (TP &amp; Modul)
+                        </button>
+                        <button type="button" onclick="openLkpdPreviewModal('all')" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition-colors">
+                            Preview &amp; Cetak LKPD (A4/F4)
+                        </button>
+                        <button type="button" onclick="exportLkpdWord()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors">
+                            Download Word
+                        </button>
+                    </div>
                 </div>
+                <p class="text-[11px] text-slate-500 -mt-1">
+                    Klik <strong>Buat LKPD Otomatis</strong> untuk menyusun lembar kerja lengkap sesuai TP aktif, model/metode, media, kegiatan inti, dan soal HOTS dari Modul Ajar. Perubahan teks di bawah langsung ikut tercetak pada Preview LKPD.
+                </p>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                     <div class="p-3.5 rounded-xl border-2 border-sky-200 bg-sky-50/30 space-y-2">
-                        <div class="flex items-center justify-between">
+                        <div class="flex items-center justify-between gap-1">
                             <span class="font-extrabold text-sky-900">Kelompok Visual</span>
-                            <span id="cnt-vis" class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold">0 Anak</span>
+                            <div class="flex items-center gap-1.5">
+                                <span id="cnt-vis" class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold">0 Anak</span>
+                                <button type="button" onclick="openLkpdPreviewModal('visual')" class="px-2 py-0.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold">Preview</button>
+                            </div>
                         </div>
                         <p id="names-vis" class="text-[11px] text-sky-800 leading-snug"></p>
-                        <textarea rows="5" id="dev-lkpd-vis" oninput="saveDeviceField('lkpdVisual', this.value)" class="w-full rounded-lg border border-sky-200 bg-white p-2"></textarea>
+                        <textarea rows="6" id="dev-lkpd-vis" oninput="saveDeviceField('lkpdVisual', this.value)" class="w-full rounded-lg border border-sky-200 bg-white p-2"></textarea>
                     </div>
                     <div class="p-3.5 rounded-xl border-2 border-amber-200 bg-amber-50/30 space-y-2">
-                        <div class="flex items-center justify-between">
+                        <div class="flex items-center justify-between gap-1">
                             <span class="font-extrabold text-amber-900">Kelompok Auditori</span>
-                            <span id="cnt-aud" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">0 Anak</span>
+                            <div class="flex items-center gap-1.5">
+                                <span id="cnt-aud" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">0 Anak</span>
+                                <button type="button" onclick="openLkpdPreviewModal('auditory')" class="px-2 py-0.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold">Preview</button>
+                            </div>
                         </div>
                         <p id="names-aud" class="text-[11px] text-amber-800 leading-snug"></p>
-                        <textarea rows="5" id="dev-lkpd-aud" oninput="saveDeviceField('lkpdAuditory', this.value)" class="w-full rounded-lg border border-amber-200 bg-white p-2"></textarea>
+                        <textarea rows="6" id="dev-lkpd-aud" oninput="saveDeviceField('lkpdAuditory', this.value)" class="w-full rounded-lg border border-amber-200 bg-white p-2"></textarea>
                     </div>
                     <div class="p-3.5 rounded-xl border-2 border-emerald-200 bg-emerald-50/30 space-y-2">
-                        <div class="flex items-center justify-between">
+                        <div class="flex items-center justify-between gap-1">
                             <span class="font-extrabold text-emerald-900">Kelompok Kinestetik</span>
-                            <span id="cnt-kin" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">0 Anak</span>
+                            <div class="flex items-center gap-1.5">
+                                <span id="cnt-kin" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">0 Anak</span>
+                                <button type="button" onclick="openLkpdPreviewModal('kinesthetic')" class="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold">Preview</button>
+                            </div>
                         </div>
                         <p id="names-kin" class="text-[11px] text-emerald-800 leading-snug"></p>
-                        <textarea rows="5" id="dev-lkpd-kin" oninput="saveDeviceField('lkpdKinesthetic', this.value)" class="w-full rounded-lg border border-emerald-200 bg-white p-2"></textarea>
+                        <textarea rows="6" id="dev-lkpd-kin" oninput="saveDeviceField('lkpdKinesthetic', this.value)" class="w-full rounded-lg border border-emerald-200 bg-white p-2"></textarea>
                     </div>
                 </div>
             </div>
@@ -2434,6 +2498,340 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
             a.download = `RPM_${state.plan.subject}_${pair ? pair.tp.code : '6.1'}.doc`;
             a.click();
             toast('File Word Rencana Pembelajaran Mendalam (.doc) berhasil diunduh.');
+        }
+
+        /* ================= FITUR KHUSUS LKPD OTOMATIS (PREVIEW & CETAK) ================= */
+        let activeLkpdPaperSize = 'A4';
+        let activeLkpdMode = 'all';
+
+        function extractCoreTopicTitle(topic) {
+            return String(topic || 'Materi Pembelajaran').replace(/^Bab\s+\d+:\s*/i, '').replace(/^Unit\s+\d+:\s*/i, '').trim();
+        }
+
+        function generateLkpdFromTpAndModule(refreshModal = false) {
+            const pair = getActiveDevice();
+            if (!pair) return;
+            const { tp, dev } = pair;
+            const subj = state.plan.subject || 'IPAS';
+            const cleanTopic = extractCoreTopicTitle(tp.topic);
+            const modelName = (dev.model || 'Problem Based Learning (PBL)').trim();
+            const mediaList = (dev.media || 'Buku Siswa Kemendikdasmen, alat peraga kelas, lembar pengamatan').trim();
+
+            const visCount = state.students.filter(s => s.style === 'Visual').length;
+            const audCount = state.students.filter(s => s.style === 'Auditori').length;
+            const kinCount = state.students.filter(s => s.style === 'Kinestetik').length;
+
+            dev.lkpdVisual = [
+                `1. Amati gambar, diagram, atau kartu visual pada ${mediaList} tentang "${cleanTopic}".`,
+                `2. Tandai 3–5 konsep penting dan kata kunci yang mendukung Tujuan Pembelajaran (${tp.code}).`,
+                `3. Rancang peta pikiran (mind map), bagan alur, atau poster infografis berwarna di kotak lembar kerja menggunakan pendekatan ${modelName}.`,
+                `4. Beri judul, keterangan label, dan kesimpulan singkat pada hasil karya kelompok visual (${visCount} siswa) agar mudah dipahami teman lain.`,
+                `5. Pajang hasil karya saat sesi Gallery Walk (± 10 menit) lalu catat 1 masukan terbaik dari kelompok lain.`
+            ].join('\n');
+
+            dev.lkpdAuditory = [
+                `1. Bacakan secara bergantian teks bacaan/informasi inti tentang "${cleanTopic}" dengan suara jelas dan intonasi tepat.`,
+                `2. Catat 3 pertanyaan penting dan diskusikan jawabannya bersama kelompok auditori (${audCount} siswa) sesuai model ${modelName}.`,
+                `3. Rangkum temuan kelompok dalam 4–5 poin kalimat efektif yang siap dipresentasikan secara lisan.`,
+                `4. Lakukan diskusi berpasangan / tanya jawab untuk memeriksa kembali apakah kesimpulan sudah menjawab TP ${tp.code}.`,
+                `5. Sampaikan hasil diskusi secara lisan (± 3–5 menit) dan jawab pertanyaan tanggapan dari kelompok lain dengan santun.`
+            ].join('\n');
+
+            dev.lkpdKinesthetic = [
+                `1. Siapkan alat peraga dan perlengkapan praktik dari ${mediaList} untuk topik "${cleanTopic}".`,
+                `2. Ikuti langkah percobaan/simulasi atau praktik langsung sesuai skenario pada modul ajar (${modelName}) bersama kelompok kinestetik (${kinCount} siswa).`,
+                `3. Amati setiap perubahan/hasil yang terjadi, lalu tuliskan datanya ke dalam tabel pengamatan di lembar kerja.`,
+                `4. Susun kesimpulan berdasarkan hasil praktik nyata untuk membuktikan ketercapaian TP ${tp.code}.`,
+                `5. Demonstrasikan hasil praktik di depan kelas (± 5 menit), lalu rapikan kembali alat dan bahan ke tempat semula.`
+            ].join('\n');
+
+            saveState();
+            renderActiveDevice();
+
+            if (refreshModal) {
+                const sheet = document.getElementById('lkpd-preview-sheet');
+                if (sheet) sheet.innerHTML = buildLkpdHtmlDocument(activeLkpdMode);
+            }
+            toast(`LKPD otomatis ${subj} [${tp.code}] berhasil disusun dari TP & Modul Ajar!`);
+        }
+
+        function buildSingleLkpdPage(styleKey, pageBreakAfter) {
+            const pair = getActiveDevice();
+            if (!pair) return '';
+            const { tp, dev } = pair;
+            const s = state.school;
+            const subj = state.plan.subject || 'IPAS';
+            const cleanTopic = extractCoreTopicTitle(tp.topic);
+
+            const metaMap = {
+                visual: {
+                    label: 'KELOMPOK VISUAL',
+                    color: '#0369a1',
+                    bg: '#e0f2fe',
+                    border: '#7dd3fc',
+                    students: state.students.filter(st => st.style === 'Visual').map(st => st.name),
+                    stepsText: dev.lkpdVisual || '',
+                    activityTitle: 'Ruang Peta Pikiran / Bagan / Gambar Berwarna',
+                    activityHtml: `
+                        <div style="border: 1.5px dashed #0284c7; border-radius: 6px; padding: 10px; min-height: 185px; background: repeating-linear-gradient(0deg, #f8fafc, #f8fafc 20px, #e2e8f0 21px); margin-top: 4px;">
+                            <div style="font-size: 8.5pt; color: #64748b; font-style: italic; margin-bottom: 6px;">(Gambarlah peta pikiran, bagan alur, atau ilustrasi konsep utama "${esc(cleanTopic)}" lengkap dengan label keterangan!)</div>
+                        </div>
+                        <div style="margin-top: 8px; font-size: 9.5pt;"><strong>Kesimpulan Kelompok Visual:</strong></div>
+                        <div style="border-bottom: 1px dotted #334155; height: 22px;"></div>
+                        <div style="border-bottom: 1px dotted #334155; height: 22px;"></div>`
+                },
+                auditory: {
+                    label: 'KELOMPOK AUDITORI',
+                    color: '#b45309',
+                    bg: '#fef3c7',
+                    border: '#fcd34d',
+                    students: state.students.filter(st => st.style === 'Auditori').map(st => st.name),
+                    stepsText: dev.lkpdAuditory || '',
+                    activityTitle: 'Lembar Catatan Diskusi & Poin Presentasi Lisan',
+                    activityHtml: `
+                        <table style="width:100%; border-collapse:collapse; font-size:9.5pt; margin-top:4px;" border="1">
+                            <tr style="background:#fef9c3;">
+                                <th style="padding:5px; width:8%;">No</th>
+                                <th style="padding:5px; width:40%;">Pertanyaan / Pokok Diskusi</th>
+                                <th style="padding:5px; width:52%;">Hasil Diskusi &amp; Kalimat Presentasi</th>
+                            </tr>
+                            <tr><td style="padding:6px; text-align:center;">1</td><td style="padding:18px 6px;"></td><td style="padding:18px 6px;"></td></tr>
+                            <tr><td style="padding:6px; text-align:center;">2</td><td style="padding:18px 6px;"></td><td style="padding:18px 6px;"></td></tr>
+                            <tr><td style="padding:6px; text-align:center;">3</td><td style="padding:18px 6px;"></td><td style="padding:18px 6px;"></td></tr>
+                        </table>
+                        <div style="margin-top: 8px; font-size: 9.5pt;"><strong>Tanggapan / Masukan dari Kelompok Lain:</strong></div>
+                        <div style="border-bottom: 1px dotted #334155; height: 22px;"></div>
+                        <div style="border-bottom: 1px dotted #334155; height: 22px;"></div>`
+                },
+                kinesthetic: {
+                    label: 'KELOMPOK KINESTETIK',
+                    color: '#047857',
+                    bg: '#d1fae5',
+                    border: '#6ee7b7',
+                    students: state.students.filter(st => st.style === 'Kinestetik').map(st => st.name),
+                    stepsText: dev.lkpdKinesthetic || '',
+                    activityTitle: 'Tabel Pengamatan Praktik / Simulasi Langsung',
+                    activityHtml: `
+                        <table style="width:100%; border-collapse:collapse; font-size:9.5pt; margin-top:4px;" border="1">
+                            <tr style="background:#dcfce7;">
+                                <th style="padding:5px; width:8%;">No</th>
+                                <th style="padding:5px; width:32%;">Langkah / Objek yang Diuji</th>
+                                <th style="padding:5px; width:35%;">Hasil Pengamatan Nyata</th>
+                                <th style="padding:5px; width:25%;">Catatan / Bukti</th>
+                            </tr>
+                            <tr><td style="padding:6px; text-align:center;">1</td><td style="padding:18px 6px;"></td><td style="padding:18px 6px;"></td><td style="padding:18px 6px;"></td></tr>
+                            <tr><td style="padding:6px; text-align:center;">2</td><td style="padding:18px 6px;"></td><td style="padding:18px 6px;"></td><td style="padding:18px 6px;"></td></tr>
+                            <tr><td style="padding:6px; text-align:center;">3</td><td style="padding:18px 6px;"></td><td style="padding:18px 6px;"></td><td style="padding:18px 6px;"></td></tr>
+                        </table>
+                        <div style="margin-top: 8px; font-size: 9.5pt;"><strong>Kesimpulan Hasil Praktik Kelompok:</strong></div>
+                        <div style="border-bottom: 1px dotted #334155; height: 22px;"></div>
+                        <div style="border-bottom: 1px dotted #334155; height: 22px;"></div>`
+                }
+            };
+
+            const m = metaMap[styleKey] || metaMap.visual;
+            const highlightTime = (htmlStr) => htmlStr.replace(
+                /(±\s*\d+(?:\s*[-–]\s*\d+)?\s*(?:menit|detik|jam|JP)(?:\/\w+)?|\d+\s*[x×]\s*\d+\s*(?:menit|detik|JP)|\d+(?:\s*[-–]\s*\d+)?\s*(?:menit|detik)(?:\/\w+)?)/gi,
+                '<span style="background-color:#fef08a; padding:1px 4px; font-weight:bold; border-radius:2px;">$1</span>'
+            );
+            const highlightMethod = (htmlStr) => htmlStr.replace(
+                /\b(Project Based Learning \(PjBL\)|Problem Based Learning \(PBL\)|Contextual Teaching and Learning \(CTL\)|Discovery Learning|Inquiry Learning|Game Based Learning|Cooperative Learning|Inkuiri Terbimbing|Deep Learning|Think-Pair-Share|Gallery Walk|Exit Ticket(?:\s*3-2-1)?|Role Playing|Jigsaw|Scaffolding|PjBL|PBL|Diskusi berpasangan|Diskusi kelompok|Tanya jawab|Simulasi)\b/gi,
+                '<span style="background-color:#fbcfe8; padding:1px 4px; font-weight:bold; border-radius:2px;">$1</span>'
+            );
+            const fmtLkpd = (t) => highlightMethod(highlightTime(esc(t || '').replace(/\n/g, '<br>')));
+
+            const hotsItems = (dev.hotsQuestions || []).filter(Boolean).slice(0, 2);
+            const hotsHtml = hotsItems.length
+                ? hotsItems.map((q, idx) => `
+                    <div style="margin-bottom:8px;">
+                        <div style="font-size:9.5pt; line-height:1.4;"><strong>${idx + 1}.</strong> ${esc(q)}</div>
+                        <div style="border-bottom: 1px dotted #334155; height: 22px;"></div>
+                        <div style="border-bottom: 1px dotted #334155; height: 22px;"></div>
+                    </div>`).join('')
+                : `<div style="font-size:9.5pt;"><strong>1.</strong> Jelaskan dengan bahasamu sendiri hal terpenting yang kamu temukan dari materi "${esc(cleanTopic)}"!</div>
+                   <div style="border-bottom: 1px dotted #334155; height: 22px;"></div>
+                   <div style="border-bottom: 1px dotted #334155; height: 22px;"></div>`;
+
+            const pageBreakStyle = pageBreakAfter ? 'page-break-after: always; break-after: page; margin-bottom: 24px; padding-bottom: 14px; border-bottom: 2px dashed #cbd5e1;' : '';
+
+            return `
+                <div style="${pageBreakStyle}">
+                    <div style="border-bottom: 3px double #1e293b; padding-bottom: 6px; margin-bottom: 10px; text-align: center;">
+                        <p style="font-size: 9.5pt; font-weight: bold; margin: 0;">PEMERINTAH KABUPATEN SEMARANG &bull; DINAS PENDIDIKAN</p>
+                        <h2 style="font-size: 14pt; font-weight: bold; margin: 2px 0;">${esc(s.name)}</h2>
+                        <p style="font-size: 8.5pt; margin: 0;">${esc(s.address)}</p>
+                    </div>
+
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+                        <div>
+                            <h3 style="font-size: 12.5pt; font-weight: bold; margin: 0; text-decoration: underline;">LEMBAR KERJA PESERTA DIDIK (LKPD)</h3>
+                            <p style="font-size: 9pt; margin: 2px 0 0 0;">${esc(tp.topic)}</p>
+                        </div>
+                        <div style="background:${m.bg}; color:${m.color}; border:1.5px solid ${m.border}; padding:5px 10px; border-radius:6px; font-weight:bold; font-size:9.5pt; white-space:nowrap;">
+                            ${m.label}
+                        </div>
+                    </div>
+
+                    <table style="width:100%; border-collapse:collapse; font-size:9.5pt; margin-bottom:10px;" border="1">
+                        <tr>
+                            <td style="padding:4px 7px; font-weight:bold; width:22%; background:#f8fafc;">Mata Pelajaran</td>
+                            <td style="padding:4px 7px; width:28%;">${esc(subj)}</td>
+                            <td style="padding:4px 7px; font-weight:bold; width:22%; background:#f8fafc;">Nama Kelompok</td>
+                            <td style="padding:4px 7px; width:28%;"></td>
+                        </tr>
+                        <tr>
+                            <td style="padding:4px 7px; font-weight:bold; background:#f8fafc;">Kelas / Semester</td>
+                            <td style="padding:4px 7px;">${esc(s.grade)} / Smt ${esc(tp.smt || s.semester)} (${esc(s.year)})</td>
+                            <td style="padding:4px 7px; font-weight:bold; background:#f8fafc;">Hari / Tanggal</td>
+                            <td style="padding:4px 7px;"></td>
+                        </tr>
+                        <tr>
+                            <td style="padding:4px 7px; font-weight:bold; background:#f8fafc;">Kode TP / Waktu</td>
+                            <td style="padding:4px 7px;">TP ${esc(tp.code)} &bull; ${highlightTime(esc(dev.duration || '2 x 35 menit'))}</td>
+                            <td style="padding:4px 7px; font-weight:bold; background:#f8fafc;">Model / Metode</td>
+                            <td style="padding:4px 7px;">${highlightMethod(esc(dev.model || 'PBL'))}</td>
+                        </tr>
+                    </table>
+
+                    <div style="background:${m.bg}; border-left:3.5px solid ${m.color}; padding:6px 9px; margin-bottom:9px; font-size:9.5pt; line-height:1.4;">
+                        <strong>A. Tujuan Pembelajaran (TP ${esc(tp.code)}):</strong><br>
+                        ${esc(tp.desc || '-')}
+                    </div>
+
+                    <div style="font-size:9.5pt; margin-bottom:9px; line-height:1.4;">
+                        <strong>B. Alat, Bahan &amp; Media:</strong> ${esc(dev.media || 'Buku Siswa, alat tulis, dan alat peraga sesuai materi.')}
+                    </div>
+
+                    <div style="font-size:9.5pt; margin-bottom:9px; line-height:1.45;">
+                        <strong>C. Petunjuk &amp; Langkah Kerja (${m.label}):</strong>
+                        <div style="margin-top:3px; padding:6px 9px; border:1px solid #cbd5e1; border-radius:4px; background:#fff;">
+                            ${fmtLkpd(m.stepsText)}
+                        </div>
+                    </div>
+
+                    <div style="font-size:9.5pt; margin-bottom:9px;">
+                        <strong>D. ${m.activityTitle}:</strong>
+                        ${m.activityHtml}
+                    </div>
+
+                    <div style="font-size:9.5pt; margin-bottom:10px;">
+                        <strong>E. Pertanyaan Pemahaman &amp; HOTS:</strong>
+                        <div style="margin-top:4px;">${hotsHtml}</div>
+                    </div>
+
+                    <table style="width:100%; border-collapse:collapse; font-size:9pt; margin-bottom:8px;" border="1">
+                        <tr style="background:#f1f5f9;">
+                            <th style="padding:4px 6px; text-align:left;">F. Aspek Penilaian Guru</th>
+                            <th style="padding:4px 6px; width:10%;">Skor 1</th>
+                            <th style="padding:4px 6px; width:10%;">Skor 2</th>
+                            <th style="padding:4px 6px; width:10%;">Skor 3</th>
+                            <th style="padding:4px 6px; width:10%;">Skor 4</th>
+                            <th style="padding:4px 6px; width:24%;">Catatan / Umpan Balik</th>
+                        </tr>
+                        <tr><td style="padding:5px 6px;">Ketepatan Jawaban / Konsep (TP ${esc(tp.code)})</td><td></td><td></td><td></td><td></td><td></td></tr>
+                        <tr><td style="padding:5px 6px;">Kerja Sama, Keaktifan &amp; Tanggung Jawab</td><td></td><td></td><td></td><td></td><td></td></tr>
+                        <tr><td style="padding:5px 6px;">Kerapian &amp; Kreativitas Hasil Karya</td><td></td><td></td><td></td><td></td><td></td></tr>
+                    </table>
+
+                    <div style="font-size:8pt; color:#475569; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:4px 7px; margin-bottom:10px;">
+                        <strong>Daftar Anggota ${m.label} (${m.students.length} siswa):</strong> ${esc(m.students.join(', ') || '-')}
+                    </div>
+
+                    <table style="width:100%; font-size:9pt; text-align:center; border:none;">
+                        <tr>
+                            <td style="width:50%;">Orang Tua / Wali Murid<br><br><br><u>( ............................................ )</u></td>
+                            <td style="width:50%;">Guru Kelas ${esc(s.grade)}<br><br><br><u><strong>${esc(s.teacherName)}</strong></u><br>NIP. ${esc(s.teacherNip)}</td>
+                        </tr>
+                    </table>
+                </div>
+            `;
+        }
+
+        function buildLkpdHtmlDocument(mode = 'all') {
+            if (mode === 'visual') return buildSingleLkpdPage('visual', false);
+            if (mode === 'auditory') return buildSingleLkpdPage('auditory', false);
+            if (mode === 'kinesthetic') return buildSingleLkpdPage('kinesthetic', false);
+            return [
+                buildSingleLkpdPage('visual', true),
+                buildSingleLkpdPage('auditory', true),
+                buildSingleLkpdPage('kinesthetic', false)
+            ].join('');
+        }
+
+        function openLkpdPreviewModal(mode = 'all') {
+            const modal = document.getElementById('lkpd-preview-modal');
+            const sheet = document.getElementById('lkpd-preview-sheet');
+            if (!modal || !sheet) return;
+            activeLkpdMode = mode || 'all';
+            setLkpdPreviewMode(activeLkpdMode);
+            setLkpdPreviewPaper(activeLkpdPaperSize);
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeLkpdPreviewModal() {
+            const modal = document.getElementById('lkpd-preview-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function setLkpdPreviewMode(mode) {
+            activeLkpdMode = mode || 'all';
+            ['all', 'visual', 'auditory', 'kinesthetic'].forEach(m => {
+                const btn = document.getElementById(`btn-lkpd-mode-${m}`);
+                if (!btn) return;
+                btn.className = (m === activeLkpdMode)
+                    ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition-colors'
+                    : 'px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition-colors';
+            });
+            const sheet = document.getElementById('lkpd-preview-sheet');
+            if (sheet) sheet.innerHTML = buildLkpdHtmlDocument(activeLkpdMode);
+        }
+
+        function setLkpdPreviewPaper(size) {
+            activeLkpdPaperSize = size === 'F4' ? 'F4' : 'A4';
+            const sheet = document.getElementById('lkpd-preview-sheet');
+            const label = document.getElementById('lkpd-preview-paper-label');
+            const btnA4 = document.getElementById('btn-lkpd-paper-a4');
+            const btnF4 = document.getElementById('btn-lkpd-paper-f4');
+
+            if (activeLkpdPaperSize === 'F4') {
+                if (sheet) { sheet.style.width = '215mm'; sheet.style.minHeight = '330mm'; sheet.style.padding = '14mm'; }
+                if (label) label.textContent = 'Ukuran Kertas: F4 / Folio Portrait (215 × 330 mm) • Margin 14 mm';
+                if (btnF4) btnF4.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white transition-colors';
+                if (btnA4) btnA4.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition-colors';
+            } else {
+                if (sheet) { sheet.style.width = '210mm'; sheet.style.minHeight = '297mm'; sheet.style.padding = '14mm'; }
+                if (label) label.textContent = 'Ukuran Kertas: A4 Portrait (210 × 297 mm) • Margin 14 mm';
+                if (btnA4) btnA4.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white transition-colors';
+                if (btnF4) btnF4.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition-colors';
+            }
+        }
+
+        function printLkpdFromPreview() {
+            const pair = getActiveDevice();
+            const tpCode = pair ? pair.tp.code : '6.1';
+            const modeLabel = activeLkpdMode === 'all' ? 'Semua' : activeLkpdMode.charAt(0).toUpperCase() + activeLkpdMode.slice(1);
+            openPdfPrintPreview(
+                `LKPD ${state.plan.subject} [${tpCode}] - ${modeLabel} (${activeLkpdPaperSize})`,
+                buildLkpdHtmlDocument(activeLkpdMode),
+                `LKPD_${state.plan.subject}_${tpCode}_${modeLabel}_${activeLkpdPaperSize}`,
+                activeLkpdPaperSize === 'F4' ? 'f4' : 'portrait'
+            );
+        }
+
+        function exportLkpdWord() {
+            const pair = getActiveDevice();
+            const tpCode = pair ? pair.tp.code : '6.1';
+            const modeLabel = activeLkpdMode === 'all' ? 'Semua' : activeLkpdMode;
+            const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'></head><body style="font-family:'Times New Roman',serif;">${buildLkpdHtmlDocument(activeLkpdMode)}</body></html>`;
+            const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `LKPD_${state.plan.subject}_${tpCode}_${modeLabel}.doc`;
+            a.click();
+            toast('File Word (.doc) LKPD berhasil diunduh!');
         }
 
         /* ================= INISIALISASI APLIKASI ================= */
