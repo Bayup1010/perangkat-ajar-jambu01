@@ -910,6 +910,9 @@
                             <button onclick="addJournalEntry()" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">
                                 + Tambah Catatan Jurnal
                             </button>
+                            <button onclick="saveJournalToGoogleDocs()" class="px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold hover:bg-sky-700">
+                                Ubah ke Google Docs
+                            </button>
                             <button onclick="exportJournalWord()" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">
                                 Download Jurnal Word (.doc)
                             </button>
@@ -945,6 +948,9 @@
                             <p class="text-xs text-slate-500">Pilih tanggal pertemuan dan klik status <strong>H (Hadir), S (Sakit), I (Izin), atau A (Alpa)</strong>. Rekap total & Rapor Mini otomatis terhitung.</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="saveAttendanceToGoogleDocs()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">
+                                Ubah ke Google Docs
+                            </button>
                             <button onclick="exportAttendanceXls()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
                                 Download Spreadsheet (.xls)
                             </button>
@@ -967,6 +973,30 @@
                         </button>
                     </div>
 
+                    <!-- Kontrol Rentang Tanggal (Range) Absensi -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 bg-emerald-50/70 p-3 rounded-xl border border-emerald-200">
+                        <div class="flex flex-wrap items-center gap-2 text-xs">
+                            <label class="font-bold text-emerald-950">Rentang Tanggal:</label>
+                            <input type="date" id="att-range-start"
+                                class="rounded-xl border border-emerald-300 bg-white px-2.5 py-1.5 font-bold text-emerald-800">
+                            <span class="font-bold text-emerald-900">s.d.</span>
+                            <input type="date" id="att-range-end"
+                                class="rounded-xl border border-emerald-300 bg-white px-2.5 py-1.5 font-bold text-emerald-800">
+                            <span class="text-emerald-800 text-[11px]">(Minggu &amp; tanggal merah SKB 3 Menteri otomatis dilewati saat isi massal)</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="setAllStatusInRange('H')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                                Isi Hadir (H) Rentang
+                            </button>
+                            <button onclick="saveRangeAttendanceToGoogleDocs()" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">
+                                Google Docs Rentang
+                            </button>
+                            <button onclick="printRangeAttendancePdf()" class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
+                                Cetak Rentang (PDF)
+                            </button>
+                        </div>
+                    </div>
+
                     <!-- Kontrol Cetak / Ekspor Absen 1 Bulan Penuh -->
                     <div class="flex flex-wrap items-center justify-between gap-3 bg-indigo-50/70 p-3 rounded-xl border border-indigo-200">
                         <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -976,6 +1006,9 @@
                             <span class="text-indigo-800 text-[11px]">(Format matriks tanggal 1–31 siap cetak A4 Landscape)</span>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="saveMonthlyAttendanceToGoogleDocs()" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">
+                                Google Docs 1 Bulan
+                            </button>
                             <button onclick="exportMonthlyAttendanceXls()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
                                 Excel 1 Bulan (.xls)
                             </button>
@@ -1032,6 +1065,12 @@
                                 <option value="1">TP Semester 1</option>
                                 <option value="2">TP Semester 2</option>
                             </select>
+                            <button onclick="saveGradesToGoogleDocs()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">
+                                Ubah ke Google Docs
+                            </button>
+                            <button onclick="openMonitoringPortal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+                                Buka Portal Monitoring
+                            </button>
                             <button onclick="exportGradesXls()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
                                 Download Rekap Nilai (.xls)
                             </button>
@@ -2656,6 +2695,164 @@ Mohon hasilkan ${meta.meetingCount} modul RPM yang siap langsung dicetak dan dip
         const DEFAULT_GDOCS_URL = 'https://script.google.com/macros/s/AKfycbzSgMwatPxVjQRI_9uS1Z4shpiolTtuh9zJL5zggPtbNgM7xs1Hb98f1_QYDOK2bCSfkA/exec';
         const DEFAULT_GDOCS_FOLDER_ID = '1k-q-mZbgmH92JYGC9EjrnlydFY2sBIKg';
 
+        async function sendDocumentToGoogleDocs(docTitle, bodyHtml, subjectFolder, fallbackPlainText = '') {
+            const htmlContent = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(docTitle)}</title></head><body style="font-family:'Times New Roman',serif;">${bodyHtml}</body></html>`;
+            const gasUrl = (localStorage.getItem('educraft_2026_gdocs_url') || DEFAULT_GDOCS_URL).trim();
+            const folderId = (localStorage.getItem('educraft_2026_gdocs_folder') || DEFAULT_GDOCS_FOLDER_ID).trim();
+
+            if (gasUrl) {
+                toast(`Mengirim "${docTitle}" ke folder Drive "${subjectFolder}"...`, 'info');
+                try {
+                    const res = await fetch(gasUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({ title: docTitle, html: htmlContent, folderId, subject: subjectFolder || 'Umum' })
+                    });
+                    const data = await res.json();
+                    if (data && data.status === 'ok' && data.url) {
+                        toast(`Berhasil! "${docTitle}" tersimpan di Drive (${subjectFolder}) & siap dimonitor.`, 'success');
+                        window.open(data.url, '_blank', 'noopener');
+                        return true;
+                    }
+                    throw new Error(data?.message || 'Respons server tidak sesuai.');
+                } catch (err) {
+                    console.error(err);
+                    toast(`Gagal kirim otomatis (${err.message}). Beralih ke salin manual.`, 'error');
+                }
+            }
+
+            const copyFallback = () => {
+                const container = document.createElement('div');
+                container.innerHTML = bodyHtml;
+                container.style.position = 'fixed';
+                container.style.left = '-9999px';
+                document.body.appendChild(container);
+                const range = document.createRange();
+                range.selectNode(container);
+                window.getSelection().removeAllRanges();
+                window.getSelection().addRange(range);
+                try { document.execCommand('copy'); } catch (e) {}
+                window.getSelection().removeAllRanges();
+                document.body.removeChild(container);
+            };
+
+            if (navigator.clipboard && window.ClipboardItem) {
+                const htmlBlob = new Blob([htmlContent], { type: 'text/html' });
+                const textBlob = new Blob([fallbackPlainText || docTitle], { type: 'text/plain' });
+                navigator.clipboard.write([new ClipboardItem({ 'text/html': htmlBlob, 'text/plain': textBlob })])
+                    .catch(copyFallback);
+            } else {
+                copyFallback();
+            }
+
+            const win = window.open('https://docs.google.com/document/create', '_blank', 'noopener');
+            if (win) {
+                toast(`Dokumen tersalin rapi! Tekan Ctrl+V di Google Docs baru.`, 'info');
+            } else {
+                toast(`Dokumen tersalin rapi! Buka docs.google.com/document/create lalu tekan Ctrl+V.`, 'info');
+            }
+            return false;
+        }
+
+        function openMonitoringPortal() {
+            const gasUrl = (localStorage.getItem('educraft_2026_gdocs_url') || DEFAULT_GDOCS_URL).trim();
+            const folderId = (localStorage.getItem('educraft_2026_gdocs_folder') || DEFAULT_GDOCS_FOLDER_ID).trim();
+            if (gasUrl) {
+                const url = gasUrl + (gasUrl.includes('?') ? '&' : '?') + 'folderId=' + encodeURIComponent(folderId);
+                window.open(url, '_blank', 'noopener');
+            } else {
+                window.open(`https://drive.google.com/drive/folders/${folderId}`, '_blank', 'noopener');
+            }
+        }
+
+        function buildGradesDocumentHtml() {
+            const s = state.school;
+            const kktp = Number(s.kktp) || 75;
+            const activeSubj = getActiveGradesSubject();
+            const filterEl = document.getElementById('grades-smt-filter');
+            const filterVal = filterEl ? filterEl.value : 'all';
+            const filterLabel = filterVal === '1' ? 'Semester 1' : (filterVal === '2' ? 'Semester 2' : 'Semester 1 & 2');
+            const tpList = getGradesTpList(filterVal, activeSubj);
+
+            const tpTh = tpList.map(tp => `<th style="border: 1px solid #334155; padding: 4px; text-align: center; font-size: 8.5pt;">TP ${esc(tp.code)}</th>`).join('');
+            const rows = state.students.map((st, i) => {
+                const g = ensureStudentSubjectGrades(st, activeSubj);
+                const tpVals = tpList.map(tp => getStudentDefaultTpScore(st, i, tp.code, activeSubj));
+                const sts = Number(g.sts ?? 80);
+                const sas = Number(g.sas ?? 80);
+                const allScores = [...tpVals, sts, sas];
+                const avg = allScores.length > 0 ? Math.round(allScores.reduce((a, b) => a + b, 0) / allScores.length) : 0;
+                const status = avg >= kktp ? 'Tuntas' : 'Perlu Remedial';
+                const statusColor = avg >= kktp ? '#047857' : '#be123c';
+                const tpTd = tpVals.map(v => `<td style="border: 1px solid #334155; padding: 4px; text-align: center;">${v}</td>`).join('');
+                return `
+                    <tr>
+                        <td style="border: 1px solid #334155; padding: 4px; text-align: center;">${i + 1}</td>
+                        <td style="border: 1px solid #334155; padding: 4px;">${esc(st.nisn)}</td>
+                        <td style="border: 1px solid #334155; padding: 4px;">${esc(st.name)}</td>
+                        ${tpTd}
+                        <td style="border: 1px solid #334155; padding: 4px; text-align: center;">${sts}</td>
+                        <td style="border: 1px solid #334155; padding: 4px; text-align: center;">${sas}</td>
+                        <td style="border: 1px solid #334155; padding: 4px; text-align: center; font-weight: bold;">${avg}</td>
+                        <td style="border: 1px solid #334155; padding: 4px; text-align: center; font-weight: bold; color: ${statusColor};">${status}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            return `
+                <div style="border-bottom: 3px double #1e293b; padding-bottom: 8px; margin-bottom: 12px; text-align: center;">
+                    <p style="font-size: 10pt; font-weight: bold; margin: 0;">PEMERINTAH KABUPATEN SEMARANG • DINAS PENDIDIKAN</p>
+                    <h2 style="font-size: 14pt; font-weight: bold; margin: 2px 0;">${esc(s.name)}</h2>
+                    <p style="font-size: 9pt; margin: 0;">${esc(s.address)}</p>
+                </div>
+                <h3 style="text-align: center; font-size: 12pt; font-weight: bold; text-decoration: underline; margin-bottom: 4px;">DAFTAR NILAI &amp; KETUNTASAN PESERTA DIDIK</h3>
+                <p style="text-align: center; font-size: 9.5pt; margin: 0 0 12px 0;">Mata Pelajaran: <strong>${esc(activeSubj)}</strong> &bull; ${esc(s.grade)} &bull; ${esc(filterLabel)} (${esc(s.year)}) &bull; KKTP: ${kktp}</p>
+                <table style="width: 100%; border-collapse: collapse; font-size: 9pt; margin-bottom: 18px;" border="1">
+                    <thead>
+                        <tr style="background: #f1f5f9;">
+                            <th style="border: 1px solid #334155; padding: 4px; width: 28px;">No</th>
+                            <th style="border: 1px solid #334155; padding: 4px; width: 85px;">NISN</th>
+                            <th style="border: 1px solid #334155; padding: 4px;">Nama Lengkap Siswa</th>
+                            ${tpTh}
+                            <th style="border: 1px solid #334155; padding: 4px; width: 42px;">STS</th>
+                            <th style="border: 1px solid #334155; padding: 4px; width: 42px;">SAS</th>
+                            <th style="border: 1px solid #334155; padding: 4px; width: 52px;">Rata2</th>
+                            <th style="border: 1px solid #334155; padding: 4px; width: 88px;">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+                <table style="width: 100%; text-align: center; font-size: 10pt; margin-top: 20px;">
+                    <tr>
+                        <td style="width: 50%; vertical-align: top;">Mengetahui,<br>Kepala Sekolah<div style="height: 55px;"></div><u><strong>${esc(s.principalName)}</strong></u><br>NIP. ${esc(String(s.principalNip || '').replace(/\s+/g, ''))}</td>
+                        <td style="width: 50%; vertical-align: top;">Jambu, 2026<br>Guru Kelas<div style="height: 55px;"></div><u><strong>${esc(s.teacherName)}</strong></u><br>NIP. ${esc(s.teacherNip)}</td>
+                    </tr>
+                </table>
+            `;
+        }
+
+        async function saveJournalToGoogleDocs() {
+            const s = state.school;
+            const docTitle = `Jurnal Mengajar Harian ${state.plan.subject} (${s.grade}) - ${s.name}`;
+            await sendDocumentToGoogleDocs(docTitle, buildJournalDocumentHtml(), 'Jurnal Harian');
+        }
+
+        async function saveAttendanceToGoogleDocs() {
+            const s = state.school;
+            const docTitle = `Rekap Absensi & Kehadiran (${s.grade}) - ${s.name}`;
+            await sendDocumentToGoogleDocs(docTitle, buildAttendanceDocumentHtml(), 'Absensi');
+        }
+
+        async function saveGradesToGoogleDocs() {
+            const s = state.school;
+            const activeSubj = getActiveGradesSubject();
+            const filterEl = document.getElementById('grades-smt-filter');
+            const filterVal = filterEl ? filterEl.value : 'all';
+            const filterLabel = filterVal === '1' ? 'Smt 1' : (filterVal === '2' ? 'Smt 2' : 'Smt 1-2');
+            const docTitle = `Daftar Nilai ${activeSubj} (${filterLabel} - ${s.grade}) - ${s.name}`;
+            await sendDocumentToGoogleDocs(docTitle, buildGradesDocumentHtml(), 'Daftar Nilai');
+        }
+
         async function saveRpmToGoogleDocs() {
             const pair = getActiveDevice();
             const tpCode = pair ? pair.tp.code : '6.1';
@@ -3238,10 +3435,31 @@ Mohon hasilkan ${meta.meetingCount} modul RPM yang siap langsung dicetak dan dip
             if (monthPicker && !monthPicker.value) {
                 monthPicker.value = curDate.slice(0, 7);
             }
+            const rStart = document.getElementById('att-range-start');
+            const rEnd = document.getElementById('att-range-end');
+            if (rStart && !rStart.value) {
+                rStart.value = `${curDate.slice(0, 7)}-01`;
+            }
+            if (rEnd && !rEnd.value) {
+                const base = rStart && rStart.value ? rStart.value : curDate;
+                const [yy, mm] = base.slice(0, 7).split('-').map(Number);
+                const lastDay = new Date(yy, mm, 0).getDate();
+                rEnd.value = `${yy}-${String(mm).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+            }
 
             const recordedDates = Object.keys(state.dailyAttendance).sort();
             const infoEl = document.getElementById('att-recorded-dates-info');
-            if (infoEl) infoEl.textContent = `(Tercatat ${recordedDates.length} hari pertemuan)`;
+            if (infoEl) {
+                const hol = getHolidayInfo(curDate);
+                const isSun = new Date(curDate + 'T00:00:00').getDay() === 0;
+                if (hol) {
+                    infoEl.innerHTML = `<span class="text-rose-700 font-bold">• Tanggal Merah: ${esc(hol.name)}</span> (Tercatat ${recordedDates.length} hari)`;
+                } else if (isSun) {
+                    infoEl.innerHTML = `<span class="text-rose-700 font-bold">• Hari Minggu (Libur)</span> (Tercatat ${recordedDates.length} hari)`;
+                } else {
+                    infoEl.textContent = `(Tercatat ${recordedDates.length} hari pertemuan)`;
+                }
+            }
 
             const attBody = document.getElementById('attendance-tbody');
             if (attBody) {
@@ -3407,6 +3625,67 @@ Mohon hasilkan ${meta.meetingCount} modul RPM yang siap langsung dicetak dan dip
             toast('File Excel Rekap Absensi berhasil diunduh.');
         }
 
+        // Kalender Resmi Hari Libur Nasional & Cuti Bersama 2026–2027 (SKB 3 Menteri - setneg.go.id)
+        const NATIONAL_HOLIDAYS_ID = {
+            // === TAHUN 2026 ===
+            '2026-01-01': { type: 'libur', name: 'Tahun Baru 2026 Masehi' },
+            '2026-01-16': { type: 'libur', name: 'Isra Mikraj Nabi Muhammad SAW' },
+            '2026-02-16': { type: 'cuti',  name: 'Cuti Bersama Tahun Baru Imlek 2577' },
+            '2026-02-17': { type: 'libur', name: 'Tahun Baru Imlek 2577 Kongzili' },
+            '2026-03-18': { type: 'cuti',  name: 'Cuti Bersama Hari Suci Nyepi' },
+            '2026-03-19': { type: 'libur', name: 'Hari Suci Nyepi (Tahun Baru Saka 1948)' },
+            '2026-03-20': { type: 'cuti',  name: 'Cuti Bersama Idulfitri 1447 H' },
+            '2026-03-21': { type: 'libur', name: 'Idulfitri 1447 H' },
+            '2026-03-22': { type: 'libur', name: 'Idulfitri 1447 H' },
+            '2026-03-23': { type: 'cuti',  name: 'Cuti Bersama Idulfitri 1447 H' },
+            '2026-03-24': { type: 'cuti',  name: 'Cuti Bersama Idulfitri 1447 H' },
+            '2026-04-03': { type: 'libur', name: 'Wafat Yesus Kristus' },
+            '2026-04-05': { type: 'libur', name: 'Kebangkitan Yesus Kristus (Paskah)' },
+            '2026-05-01': { type: 'libur', name: 'Hari Buruh Internasional' },
+            '2026-05-14': { type: 'libur', name: 'Kenaikan Yesus Kristus' },
+            '2026-05-15': { type: 'cuti',  name: 'Cuti Bersama Kenaikan Yesus Kristus' },
+            '2026-05-27': { type: 'libur', name: 'Iduladha 1447 H' },
+            '2026-05-28': { type: 'cuti',  name: 'Cuti Bersama Iduladha 1447 H' },
+            '2026-05-31': { type: 'libur', name: 'Hari Raya Waisak 2570 BE' },
+            '2026-06-01': { type: 'libur', name: 'Hari Lahir Pancasila' },
+            '2026-06-16': { type: 'libur', name: '1 Muharam Tahun Baru Islam 1448 H' },
+            '2026-08-17': { type: 'libur', name: 'Proklamasi Kemerdekaan RI' },
+            '2026-08-25': { type: 'libur', name: 'Maulid Nabi Muhammad SAW' },
+            '2026-12-24': { type: 'cuti',  name: 'Cuti Bersama Natal' },
+            '2026-12-25': { type: 'libur', name: 'Kelahiran Yesus Kristus (Natal)' },
+            // === TAHUN 2027 ===
+            '2027-01-01': { type: 'libur', name: 'Tahun Baru 2027 Masehi' },
+            '2027-01-05': { type: 'libur', name: 'Isra Mikraj Nabi Muhammad SAW 1448 H' },
+            '2027-02-05': { type: 'cuti',  name: 'Cuti Bersama Tahun Baru Imlek 2578' },
+            '2027-02-06': { type: 'libur', name: 'Tahun Baru Imlek 2578 Kongzili' },
+            '2027-03-08': { type: 'libur', name: 'Hari Suci Nyepi (Tahun Baru Saka 1949)' },
+            '2027-03-09': { type: 'cuti',  name: 'Cuti Bersama Idulfitri 1448 H' },
+            '2027-03-10': { type: 'libur', name: 'Idulfitri 1448 H' },
+            '2027-03-11': { type: 'libur', name: 'Idulfitri 1448 H' },
+            '2027-03-12': { type: 'cuti',  name: 'Cuti Bersama Idulfitri 1448 H' },
+            '2027-03-15': { type: 'cuti',  name: 'Cuti Bersama Idulfitri 1448 H' },
+            '2027-03-25': { type: 'cuti',  name: 'Cuti Bersama Wafat Yesus Kristus' },
+            '2027-03-26': { type: 'libur', name: 'Wafat Yesus Kristus' },
+            '2027-03-28': { type: 'libur', name: 'Kebangkitan Yesus Kristus (Paskah)' },
+            '2027-05-01': { type: 'libur', name: 'Hari Buruh Internasional' },
+            '2027-05-06': { type: 'libur', name: 'Kenaikan Yesus Kristus' },
+            '2027-05-17': { type: 'libur', name: 'Iduladha 1448 H' },
+            '2027-05-18': { type: 'cuti',  name: 'Cuti Bersama Iduladha 1448 H' },
+            '2027-05-19': { type: 'cuti',  name: 'Cuti Bersama Waisak 2571 BE' },
+            '2027-05-20': { type: 'libur', name: 'Hari Raya Waisak 2571 BE' },
+            '2027-06-01': { type: 'libur', name: 'Hari Lahir Pancasila' },
+            '2027-06-06': { type: 'libur', name: '1 Muharam Tahun Baru Islam 1449 H' },
+            '2027-08-15': { type: 'libur', name: 'Maulid Nabi Muhammad SAW' },
+            '2027-08-17': { type: 'libur', name: 'Proklamasi Kemerdekaan RI' },
+            '2027-12-24': { type: 'cuti',  name: 'Cuti Bersama Natal' },
+            '2027-12-25': { type: 'libur', name: 'Kelahiran Yesus Kristus (Natal)' },
+            '2027-12-26': { type: 'libur', name: 'Isra Mikraj Nabi Muhammad SAW 1449 H' }
+        };
+
+        function getHolidayInfo(dateKey) {
+            return NATIONAL_HOLIDAYS_ID[dateKey] || null;
+        }
+
         function buildMonthlyAttendanceHtml(monthStr) {
             ensureDailyAttendance();
             const s = state.school;
@@ -3424,12 +3703,23 @@ Mohon hasilkan ${meta.meetingCount} modul RPM yang siap langsung dicetak dan dip
 
             let dayHeaders = '';
             const sundayCols = new Set();
+            const holidayCols = new Map();
+            const monthHolidayNotes = [];
             for (let d = 1; d <= 31; d++) {
                 if (d <= daysInMonth) {
+                    const dateKey = `${yearStr}-${String(monNum).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
                     const dtObj = new Date(yearNum, monNum - 1, d);
                     const isSun = dtObj.getDay() === 0;
+                    const hol = getHolidayInfo(dateKey);
                     if (isSun) sundayCols.add(d);
-                    dayHeaders += `<th style="border: 1px solid #334155; padding: 2px; width: 17px; text-align: center; font-size: 7.5pt; ${isSun ? 'background: #fee2e2; color: #991b1b;' : 'background: #f1f5f9;'}">${d}</th>`;
+                    if (hol) {
+                        holidayCols.set(d, hol);
+                        monthHolidayNotes.push(`${d} ${monthNames[monNum - 1] || monStr}: ${hol.name}`);
+                    }
+                    const isRed = isSun || Boolean(hol);
+                    const tip = hol ? ` title="${esc(hol.name)}"` : '';
+                    const hBg = hol ? (hol.type === 'cuti' ? 'background: #ffedd5; color: #9a3412;' : 'background: #fee2e2; color: #991b1b;') : (isSun ? 'background: #fee2e2; color: #991b1b;' : 'background: #f1f5f9;');
+                    dayHeaders += `<th${tip} style="border: 1px solid #334155; padding: 2px; width: 17px; text-align: center; font-size: 7.5pt; ${hBg}">${d}</th>`;
                 } else {
                     dayHeaders += `<th style="border: 1px solid #334155; padding: 2px; width: 17px; text-align: center; font-size: 7.5pt; background: #e2e8f0; color: #94a3b8;">-</th>`;
                 }
@@ -3448,7 +3738,8 @@ Mohon hasilkan ${meta.meetingCount} modul RPM yang siap langsung dicetak dan dip
                         else if (status === 'A') mA++;
 
                         const isSun = sundayCols.has(d);
-                        let cellBg = isSun ? 'background: #fef2f2;' : '';
+                        const holInfo = holidayCols.get(d);
+                        let cellBg = holInfo ? (holInfo.type === 'cuti' ? 'background: #fff7ed;' : 'background: #fef2f2;') : (isSun ? 'background: #fef2f2;' : '');
                         let cellColor = '#0f172a';
                         if (status === 'S') cellColor = '#b45309';
                         else if (status === 'I') cellColor = '#0369a1';
@@ -3501,7 +3792,8 @@ Mohon hasilkan ${meta.meetingCount} modul RPM yang siap langsung dicetak dan dip
                     </thead>
                     <tbody>${rows}</tbody>
                 </table>
-                <p style="font-size: 7.5pt; margin: 0 0 8px 0;">Keterangan: <strong>H</strong> = Hadir, <strong>S</strong> = Sakit, <strong>I</strong> = Izin, <strong>A</strong> = Tanpa Keterangan (Alpa)</p>
+                <p style="font-size: 7.5pt; margin: 0 0 4px 0;">Keterangan: <strong>H</strong> = Hadir, <strong>S</strong> = Sakit, <strong>I</strong> = Izin, <strong>A</strong> = Tanpa Keterangan (Alpa) &bull; Kolom merah = Minggu / Libur Nasional, oranye = Cuti Bersama</p>
+                ${monthHolidayNotes.length > 0 ? `<p style="font-size: 7.5pt; margin: 0 0 8px 0; color: #991b1b;"><strong>Agenda Nasional (SKB 3 Menteri):</strong> ${esc(monthHolidayNotes.join(' | '))}</p>` : ''}
                 <table style="width: 100%; text-align: center; font-size: 9pt; margin-top: 8px;">
                     <tr>
                         <td style="width: 50%; vertical-align: top;">Mengetahui,<br>Kepala Sekolah<div style="height: 42px;"></div><u><strong>${esc(s.principalName)}</strong></u><br>NIP. ${esc(String(s.principalNip || '').replace(/\s+/g, ''))}</td>
@@ -3532,6 +3824,174 @@ Mohon hasilkan ${meta.meetingCount} modul RPM yang siap langsung dicetak dan dip
                 `Absen_Bulanan_${monthVal}_${state.school.grade.replace(/\s+/g, '')}`,
                 'landscape'
             );
+        }
+
+        async function saveMonthlyAttendanceToGoogleDocs() {
+            const monthPicker = document.getElementById('att-month-picker');
+            const monthVal = monthPicker?.value || (state.attendanceDate || new Date().toISOString().slice(0, 10)).slice(0, 7);
+            const docTitle = `Absensi Bulanan ${monthVal} (${state.school.grade}) - ${state.school.name}`;
+            await sendDocumentToGoogleDocs(docTitle, buildMonthlyAttendanceHtml(monthVal), 'Absensi');
+        }
+
+        function getAttendanceRangeDates(startStr, endStr) {
+            if (!startStr || !endStr) return [];
+            let a = new Date(startStr + 'T00:00:00');
+            let b = new Date(endStr + 'T00:00:00');
+            if (isNaN(a.getTime()) || isNaN(b.getTime())) return [];
+            if (a > b) { const tmp = a; a = b; b = tmp; }
+            const dates = [];
+            const cur = new Date(a.getTime());
+            while (cur <= b && dates.length < 62) {
+                const y = cur.getFullYear();
+                const m = String(cur.getMonth() + 1).padStart(2, '0');
+                const d = String(cur.getDate()).padStart(2, '0');
+                const key = `${y}-${m}-${d}`;
+                dates.push({ key, day: d, mon: m, isSun: cur.getDay() === 0, holiday: getHolidayInfo(key) });
+                cur.setDate(cur.getDate() + 1);
+            }
+            return dates;
+        }
+
+        function setAllStatusInRange(status = 'H') {
+            ensureDailyAttendance();
+            const startStr = document.getElementById('att-range-start')?.value;
+            const endStr = document.getElementById('att-range-end')?.value;
+            const dates = getAttendanceRangeDates(startStr, endStr);
+            if (dates.length === 0) {
+                toast('Pilih tanggal awal dan akhir terlebih dahulu.', 'error');
+                return;
+            }
+            let filledDays = 0;
+            let skippedHolidays = 0;
+            dates.forEach(dt => {
+                if (dt.isSun) return;
+                if (dt.holiday) { skippedHolidays++; return; }
+                if (!state.dailyAttendance[dt.key]) state.dailyAttendance[dt.key] = {};
+                state.students.forEach(st => {
+                    state.dailyAttendance[dt.key][st.id] = status;
+                });
+                filledDays++;
+            });
+            recalcStudentAttendanceTotals();
+            saveState();
+            renderJournalAndAttendance();
+            const holNote = skippedHolidays > 0 ? ` (${skippedHolidays} tanggal merah/cuti bersama dilewati)` : '';
+            toast(`Seluruh ${state.students.length} siswa ditandai ${status} pada ${filledDays} hari efektif${holNote}.`);
+        }
+
+        function buildRangeAttendanceHtml(startStr, endStr) {
+            ensureDailyAttendance();
+            const s = state.school;
+            const dates = getAttendanceRangeDates(startStr, endStr);
+            if (dates.length === 0) {
+                return '<p>Rentang tanggal tidak valid.</p>';
+            }
+            const firstLabel = dates[0].key.split('-').reverse().join('/');
+            const lastLabel = dates[dates.length - 1].key.split('-').reverse().join('/');
+
+            const rangeHolidayNotes = dates.filter(dt => dt.holiday).map(dt => `${dt.day}/${dt.mon}: ${dt.holiday.name}`);
+            const dayHeaders = dates.map(dt => {
+                const bg = dt.holiday ? (dt.holiday.type === 'cuti' ? 'background: #ffedd5; color: #9a3412;' : 'background: #fee2e2; color: #991b1b;') : (dt.isSun ? 'background: #fee2e2; color: #991b1b;' : 'background: #f1f5f9;');
+                const tip = dt.holiday ? ` title="${esc(dt.holiday.name)}"` : '';
+                return `<th${tip} style="border: 1px solid #334155; padding: 2px; min-width: 22px; text-align: center; font-size: 7pt; ${bg}">${dt.day}/${dt.mon}</th>`;
+            }).join('');
+
+            const rows = state.students.map((st, idx) => {
+                let mH = 0, mS = 0, mI = 0, mA = 0;
+                const cells = dates.map(dt => {
+                    const status = state.dailyAttendance?.[dt.key]?.[st.id] || '';
+                    if (status === 'H') mH++;
+                    else if (status === 'S') mS++;
+                    else if (status === 'I') mI++;
+                    else if (status === 'A') mA++;
+                    const cellBg = dt.holiday ? (dt.holiday.type === 'cuti' ? 'background: #fff7ed;' : 'background: #fef2f2;') : (dt.isSun ? 'background: #fef2f2;' : '');
+                    let cellColor = '#0f172a';
+                    if (status === 'S') cellColor = '#b45309';
+                    else if (status === 'I') cellColor = '#0369a1';
+                    else if (status === 'A') cellColor = '#be123c';
+                    return `<td style="border: 1px solid #334155; padding: 2px; text-align: center; font-size: 7.5pt; font-weight: bold; color: ${cellColor}; ${cellBg}">${status}</td>`;
+                }).join('');
+                const tot = mH + mS + mI + mA;
+                const pct = tot > 0 ? Math.round((mH / tot) * 100) : 0;
+
+                return `<tr>
+                    <td style="border: 1px solid #334155; padding: 2px 4px; text-align: center; font-size: 8pt;">${idx + 1}</td>
+                    <td style="border: 1px solid #334155; padding: 2px 5px; font-size: 8pt; white-space: nowrap;">${esc(st.name)}</td>
+                    <td style="border: 1px solid #334155; padding: 2px; text-align: center; font-size: 8pt;">${esc(st.gender)}</td>
+                    ${cells}
+                    <td style="border: 1px solid #334155; padding: 2px; text-align: center; font-size: 8pt; font-weight: bold;">${mH}</td>
+                    <td style="border: 1px solid #334155; padding: 2px; text-align: center; font-size: 8pt; font-weight: bold;">${mS}</td>
+                    <td style="border: 1px solid #334155; padding: 2px; text-align: center; font-size: 8pt; font-weight: bold;">${mI}</td>
+                    <td style="border: 1px solid #334155; padding: 2px; text-align: center; font-size: 8pt; font-weight: bold;">${mA}</td>
+                    <td style="border: 1px solid #334155; padding: 2px; text-align: center; font-size: 8pt; font-weight: bold;">${pct}%</td>
+                </tr>`;
+            }).join('');
+
+            return `
+                <div style="border-bottom: 3px double #1e293b; padding-bottom: 6px; margin-bottom: 8px; text-align: center;">
+                    <p style="font-size: 9pt; font-weight: bold; margin: 0;">PEMERINTAH KABUPATEN SEMARANG • DINAS PENDIDIKAN</p>
+                    <h2 style="font-size: 13pt; font-weight: bold; margin: 1px 0;">${esc(s.name)}</h2>
+                    <p style="font-size: 8.5pt; margin: 0;">${esc(s.address)}</p>
+                </div>
+                <div style="text-align: center; margin-bottom: 8px;">
+                    <h3 style="font-size: 11pt; font-weight: bold; text-decoration: underline; margin: 0;">DAFTAR HADIR PESERTA DIDIK PERIODE ${esc(firstLabel)} s.d. ${esc(lastLabel)}</h3>
+                    <p style="font-size: 8.5pt; margin: 2px 0 0 0;">Kelas / Fase: <strong>${esc(s.grade)} (${esc(s.phase)})</strong> • Semester ${esc(s.semester)} • Tahun Ajaran ${esc(s.year)}</p>
+                </div>
+                <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px;" border="1">
+                    <thead>
+                        <tr>
+                            <th rowspan="2" style="border: 1px solid #334155; padding: 3px; width: 24px; font-size: 8pt; background: #f1f5f9;">No</th>
+                            <th rowspan="2" style="border: 1px solid #334155; padding: 3px; text-align: left; font-size: 8pt; background: #f1f5f9;">Nama Lengkap Siswa</th>
+                            <th rowspan="2" style="border: 1px solid #334155; padding: 3px; width: 24px; font-size: 8pt; background: #f1f5f9;">L/P</th>
+                            <th colspan="${dates.length}" style="border: 1px solid #334155; padding: 2px; text-align: center; font-size: 8pt; background: #f1f5f9;">Tanggal (${esc(firstLabel)} – ${esc(lastLabel)})</th>
+                            <th colspan="5" style="border: 1px solid #334155; padding: 2px; text-align: center; font-size: 8pt; background: #f1f5f9;">Rekap</th>
+                        </tr>
+                        <tr>
+                            ${dayHeaders}
+                            <th style="border: 1px solid #334155; padding: 2px; width: 20px; text-align: center; font-size: 7.5pt; background: #dcfce7;">H</th>
+                            <th style="border: 1px solid #334155; padding: 2px; width: 20px; text-align: center; font-size: 7.5pt; background: #fef3c7;">S</th>
+                            <th style="border: 1px solid #334155; padding: 2px; width: 20px; text-align: center; font-size: 7.5pt; background: #e0f2fe;">I</th>
+                            <th style="border: 1px solid #334155; padding: 2px; width: 20px; text-align: center; font-size: 7.5pt; background: #ffe4e6;">A</th>
+                            <th style="border: 1px solid #334155; padding: 2px; width: 32px; text-align: center; font-size: 7.5pt; background: #f1f5f9;">%</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+                <p style="font-size: 7.5pt; margin: 0 0 4px 0;">Keterangan: <strong>H</strong> = Hadir, <strong>S</strong> = Sakit, <strong>I</strong> = Izin, <strong>A</strong> = Tanpa Keterangan (Alpa) &bull; Kolom merah = Minggu / Libur Nasional, oranye = Cuti Bersama</p>
+                ${rangeHolidayNotes.length > 0 ? `<p style="font-size: 7.5pt; margin: 0 0 8px 0; color: #991b1b;"><strong>Agenda Nasional (SKB 3 Menteri):</strong> ${esc(rangeHolidayNotes.join(' | '))}</p>` : ''}
+                <table style="width: 100%; text-align: center; font-size: 9pt; margin-top: 8px;">
+                    <tr>
+                        <td style="width: 50%; vertical-align: top;">Mengetahui,<br>Kepala Sekolah<div style="height: 42px;"></div><u><strong>${esc(s.principalName)}</strong></u><br>NIP. ${esc(String(s.principalNip || '').replace(/\s+/g, ''))}</td>
+                        <td style="width: 50%; vertical-align: top;">Jambu, ${esc(lastLabel)}<br>Guru Kelas<div style="height: 42px;"></div><u><strong>${esc(s.teacherName)}</strong></u><br>NIP. ${esc(s.teacherNip)}</td>
+                    </tr>
+                </table>
+            `;
+        }
+
+        function printRangeAttendancePdf() {
+            const startStr = document.getElementById('att-range-start')?.value;
+            const endStr = document.getElementById('att-range-end')?.value;
+            if (!startStr || !endStr) {
+                toast('Pilih tanggal awal dan akhir terlebih dahulu.', 'error');
+                return;
+            }
+            openPdfPrintPreview(
+                `Absensi (${startStr} s.d. ${endStr}) - ${state.school.grade}`,
+                buildRangeAttendanceHtml(startStr, endStr),
+                `Absen_Rentang_${startStr}_sd_${endStr}_${state.school.grade.replace(/\s+/g, '')}`,
+                'landscape'
+            );
+        }
+
+        async function saveRangeAttendanceToGoogleDocs() {
+            const startStr = document.getElementById('att-range-start')?.value;
+            const endStr = document.getElementById('att-range-end')?.value;
+            if (!startStr || !endStr) {
+                toast('Pilih tanggal awal dan akhir terlebih dahulu.', 'error');
+                return;
+            }
+            const docTitle = `Absensi Rentang ${startStr} sd ${endStr} (${state.school.grade}) - ${state.school.name}`;
+            await sendDocumentToGoogleDocs(docTitle, buildRangeAttendanceHtml(startStr, endStr), 'Absensi');
         }
 
         function openPdfPrintPreview(title, contentHtml, filenameBase, orientation = 'portrait') {
