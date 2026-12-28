@@ -2395,7 +2395,7 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
                     const res = await fetch(gasUrl, {
                         method: 'POST',
                         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({ title: docTitle, html: htmlContent, folderId })
+                        body: JSON.stringify({ title: docTitle, html: htmlContent, folderId, subject: state.plan.subject || 'Umum' })
                     });
                     const data = await res.json();
                     if (data && data.status === 'ok' && data.url) {
