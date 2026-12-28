@@ -187,6 +187,14 @@
                             F4 / Folio (215 &times; 330 mm)
                         </button>
                     </div>
+                    <div class="inline-flex items-center bg-slate-800 p-1 rounded-xl gap-1">
+                        <button type="button" id="btn-rpm-scope-all" onclick="setRpmPreviewScope('all')" class="px-3 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white transition-colors">
+                            Semua Pertemuan
+                        </button>
+                        <button type="button" id="btn-rpm-scope-single" onclick="setRpmPreviewScope('single')" class="px-3 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition-colors">
+                            Pertemuan Aktif
+                        </button>
+                    </div>
                 </div>
                 <div class="flex items-center gap-2">
                     <button type="button" onclick="printRpmFromPreview()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">
@@ -627,17 +635,23 @@
                         <label class="block text-xs font-bold text-slate-700 mb-1">Pilih Tujuan Pembelajaran (TP) yang Akan Disusun Rencana Pembelajaran Mendalamnya</label>
                         <select id="dev-tp-select" onchange="onSelectDeviceTp(this.value)" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs sm:text-sm font-bold bg-white"></select>
                     </div>
-                    <div class="w-44">
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Alokasi Waktu Pertemuan</label>
-                        <input type="text" id="dev-duration" oninput="saveDeviceField('duration', this.value)" placeholder="2 x 35 Menit"
+                    <div class="w-full sm:w-80">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <label class="block text-xs font-bold text-slate-700">Alokasi Waktu &amp; Pertemuan</label>
+                            <button type="button" onclick="syncDurationWithPromes()" class="text-[10px] font-bold text-indigo-700 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2 py-0.5 rounded-lg transition-colors">
+                                Sinkron Prota/Promes
+                            </button>
+                        </div>
+                        <input type="text" id="dev-duration" oninput="saveDeviceField('duration', this.value)" placeholder="Otomatis dari Prota/Promes"
                             class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm font-semibold">
+                        <p id="dev-promes-sync-info" class="text-[10px] text-emerald-700 font-semibold mt-1"></p>
                     </div>
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
                     <div class="flex flex-wrap gap-2">
                         <button onclick="generateDeviceForTp()" id="btn-gen-dev" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl shadow-xs">
-                            Generate Rencana Pembelajaran Mendalam (RPM)
+                            Generate RPM Semua Pertemuan
                         </button>
                         <button onclick="openPromptPreviewModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold px-3.5 py-2.5 rounded-xl">
                             Lihat & Salin Prompt AI
@@ -657,6 +671,12 @@
                             Download Word (.doc)
                         </button>
                     </div>
+                </div>
+
+                <!-- Navigasi Modul RPM Per Pertemuan (Sinkron Prota/Promes) -->
+                <div id="rpm-meetings-nav" class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5" id="rpm-meeting-pills"></div>
+                    <div id="rpm-active-meeting-badge" class="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-3 py-1 rounded-full"></div>
                 </div>
             </div>
 
@@ -2016,8 +2036,161 @@
 
         function onSelectDeviceTp(tpId) {
             state.activeTpId = tpId;
+            activeMeetingIndex = 0;
             saveState();
             loadActiveDeviceToForm();
+        }
+
+        let activeMeetingIndex = 0;
+        let activeRpmScope = 'all';
+        const MEETING_SPECIFIC_FIELDS = new Set(['duration', 'open', 'understand', 'apply', 'reflect', 'close', 'asmProcess']);
+
+        function computeTpMeetingMeta(tp) {
+            const totalJp = Math.max(1, Number(tp?.jp) || 2);
+            const jpPerWeek = Math.max(1, Number(state.plan?.jpPerWeek) || 2);
+            const rawWeeks = Array.isArray(tp?.weeks) ? tp.weeks.filter(w => w !== null && w !== undefined && !isNaN(Number(w))).map(w => Number(w)).sort((a, b) => a - b) : [];
+            const weeksCount = rawWeeks.length > 0 ? rawWeeks.length : Math.max(1, Math.ceil(totalJp / jpPerWeek));
+            const meetingCount = weeksCount;
+            const weeksList = rawWeeks.length > 0 ? rawWeeks : Array.from({ length: meetingCount }, (_, i) => i + 1);
+
+            const baseJp = Math.floor(totalJp / meetingCount);
+            let remJp = totalJp - baseJp * meetingCount;
+            const jpDistribution = Array.from({ length: meetingCount }, () => {
+                const add = remJp > 0 ? 1 : 0;
+                if (remJp > 0) remJp--;
+                return Math.max(1, baseJp + add);
+            });
+
+            const jpPerMeeting = Math.max(1, Math.round(totalJp / meetingCount));
+            const totalMinutes = totalJp * 35;
+            const smtLabel = tp?.smt ? `Semester ${tp.smt}` : `Semester ${state.school?.semester || 1}`;
+            const durationLabel = `${totalJp} JP (${meetingCount} Pertemuan × ${jpPerMeeting} JP | ${totalMinutes} Menit)`;
+            const syncSummary = `Prota/Promes: ${smtLabel} • ${weeksCount} Minggu Efektif • ${totalJp} JP (${meetingCount} Pertemuan)`;
+            return { totalJp, jpPerWeek, weeksCount, weeksList, meetingCount, jpDistribution, jpPerMeeting, totalMinutes, smtLabel, durationLabel, syncSummary };
+        }
+
+        function getMeetingFocusLabel(idx, total) {
+            if (total <= 1) return 'Penguasaan Konsep Utuh, Aplikasi Kontekstual & Refleksi';
+            if (total === 2) {
+                return idx === 0
+                    ? 'Eksplorasi Konsep, Pemahaman Dasar & Identifikasi Masalah'
+                    : 'Aplikasi Kontekstual, Presentasi Karya & Asesmen Sumatif';
+            }
+            if (idx === 0) return 'Orientasi, Mindful Inquiry & Pemahaman Konsep Dasar';
+            if (idx === total - 1) return 'Presentasi Akhir, Refleksi Menyeluruh & Asesmen Sumatif';
+            if (idx === total - 2) return 'Penyelesaian Karya, Gallery Walk & Umpan Balik Teman';
+            const midLabels = [
+                'Eksplorasi Mendalam & Diskusi Terbimbing',
+                'Praktik Terdiferensiasi & Pengolahan Data',
+                'Kolaborasi Kelompok & Pengembangan Produk',
+                'Uji Coba, Verifikasi & Perbaikan Karya'
+            ];
+            return midLabels[(idx - 1) % midLabels.length];
+        }
+
+        function buildMeetingModulesForTp(tp) {
+            const meta = computeTpMeetingMeta(tp);
+            const s = state.school;
+            const vis = state.students.filter(st => st.style === 'Visual');
+            const aud = state.students.filter(st => st.style === 'Auditori');
+            const kin = state.students.filter(st => st.style === 'Kinestetik');
+            const coreTopic = String(tp.topic || 'Materi Pembelajaran').replace(/^Bab\s+\d+:\s*/i, '').replace(/^Unit\s+\d+:\s*/i, '').trim();
+
+            return meta.jpDistribution.map((jpVal, idx) => {
+                const num = idx + 1;
+                const week = meta.weeksList[idx] || num;
+                const mins = jpVal * 35;
+                const mOpen = Math.max(5, Math.round((mins * 0.15) / 5) * 5);
+                const mReflect = Math.max(5, Math.round((mins * 0.10) / 5) * 5);
+                const mClose = Math.max(5, Math.round((mins * 0.10) / 5) * 5);
+                const mUnderstand = Math.max(10, Math.round((mins * 0.25) / 5) * 5);
+                const mApply = Math.max(10, mins - mOpen - mUnderstand - mReflect - mClose);
+                const focus = getMeetingFocusLabel(idx, meta.meetingCount);
+                const isFirst = idx === 0;
+                const isLast = idx === meta.meetingCount - 1;
+                const prevRef = isFirst ? 'pengalaman sehari-hari siswa' : `hasil belajar pada Pertemuan ke-${idx}`;
+                const nextRef = isLast ? `asesmen akhir dan tindak lanjut proyek mandiri` : `persiapan kegiatan Pertemuan ke-${num + 1}`;
+
+                const openText = `[Pertemuan ${num}/${meta.meetingCount} • Minggu ke-${week} | ± ${mOpen} Menit]\n` +
+                    `Guru: Memberi salam, mengajak berdoa, mengecek kehadiran, melakukan apersepsi dengan mengaitkan "${coreTopic}" pada ${prevRef}, serta menyampaikan tujuan dan fokus belajar pertemuan ini (${focus}).\n` +
+                    `Siswa: Menjawab salam, berdoa dengan khidmat, merespons pertanyaan pemantik, dan menyimak target kegiatan belajar Pertemuan ke-${num}.`;
+
+                const understandText = `[Tahap Memahami — ${focus} | ± ${mUnderstand} Menit]\n` +
+                    `1. Stimulasi & Mindful Pause\n` +
+                    `   - Guru: Menampilkan media visual/alat peraga terkait "${tp.topic}" (fokus Pertemuan ${num}) dan memandu berhenti sejenak (30 detik) untuk fokus mengamati.\n` +
+                    `   - Siswa: Mengamati secara saksama dan menuliskan 1 pertanyaan kritis pada buku catatan atau sticky note.\n` +
+                    `2. Eksplorasi Terbimbing (Buku Teks SIBI 2026)\n` +
+                    `   - Guru: Memandu literasi bahan ajar inti menggunakan metode Think-Pair-Share agar siswa mengonstruksi konsep bertahap.\n` +
+                    `   - Siswa: Membaca mandiri, berdiskusi berpasangan, dan mencatat poin kunci yang mendukung fokus Pertemuan ke-${num}.\n` +
+                    `3. Pemetaan Konsep & Verifikasi\n` +
+                    `   - Guru: Memetakan temuan siswa di papan tulis dan meluruskan pemahaman awal secara positif.\n` +
+                    `   - Siswa: Melengkapi bagan konsep atau catatan ringkas Pertemuan ke-${num}.`;
+
+                const applyText = `[Tahap Mengaplikasi — Bermakna & Menggembirakan | ± ${mApply} Menit]\n` +
+                    `1. Pengorganisasian Kelompok & LKPD Terdiferensiasi\n` +
+                    `   - Guru: Mengelompokkan ${state.students.length} siswa sesuai profil gaya belajar (Visual: ${vis.length}, Auditori: ${aud.length}, Kinestetik: ${kin.length}) dan membagikan panduan tugas Pertemuan ke-${num}.\n` +
+                    `   - Siswa: Membagi peran kelompok (ketua, pencatat, penyaji, pengatur waktu) dan mencermati target kerja.\n` +
+                    `2. Aktivitas Inti / Praktik Terdiferensiasi (${focus})\n` +
+                    `   - Guru: Berkeliling melakukan scaffolding (pendampingan bertahap) dan mengisi lembar observasi keaktifan proses.\n` +
+                    `   - Siswa Visual: ${isLast ? 'Menyempurnakan dan memaparkan poster/peta pikiran final' : 'Mengembangkan sketsa, diagram, atau peta pikiran bertahap'} tentang "${coreTopic}".\n` +
+                    `   - Siswa Auditori: ${isLast ? 'Menyajikan presentasi lisan terstruktur dan sesi tanya jawab' : 'Menyusun poin penjelasan lisan/dialog kelompok'} terkait fokus Pertemuan ke-${num}.\n` +
+                    `   - Siswa Kinestetik: ${isLast ? 'Mendemonstrasikan hasil praktik/produk konkret di depan kelas' : 'Melakukan simulasi, pengukuran, atau perakitan bertahap menggunakan alat peraga'}.\n` +
+                    `3. ${isLast ? 'Presentasi Akhir & Evaluasi Bersama' : 'Gallery Walk & Umpan Balik Pertemuan ' + num}\n` +
+                    `   - Guru: Memfasilitasi presentasi singkat antar-kelompok dan umpan balik konstruktif berbasis bukti.\n` +
+                    `   - Siswa: Mempresentasikan progres/hasil karya kelompok serta menuliskan 1 pujian dan 1 saran untuk kelompok lain.`;
+
+                const reflectText = `[Tahap Merefleksi — Berkesadaran & Kritis | ± ${mReflect} Menit]\n` +
+                    `1. Refleksi Individu (Exit Ticket 3-2-1)\n` +
+                    `   - Guru: Memandu siswa mencatat 3 hal baru dari Pertemuan ke-${num}, 2 tantangan yang masih dirasakan, dan 1 langkah perbaikan.\n` +
+                    `   - Siswa: Mengisi Exit Ticket secara jujur berdasarkan proses belajarnya sendiri.\n` +
+                    `2. Penguatan Konsep\n` +
+                    `   - Guru: Membacakan 2-3 refleksi siswa secara acak dan memberikan penguatan konsep inti.\n` +
+                    `   - Siswa: Mengoreksi miskonsepsi dan menyimpulkan keterkaitan materi dengan kehidupan sehari-hari.`;
+
+                const closeText = `[Penutup Pertemuan ${num} | ± ${mClose} Menit]\n` +
+                    `Guru: Memberikan apresiasi atas partisipasi siswa, merangkum inti materi Pertemuan ke-${num}, dan menyampaikan rencana ${nextRef}.\n` +
+                    `Siswa: Mencatat kesimpulan, merapikan alat belajar, dan menutup kegiatan dengan doa.`;
+
+                const asmProcessText = isLast
+                    ? `Penilaian akhir presentasi/produk kelompok (skala 1–4) dan tes sumatif HOTS berbasis KKTP minimal ${s.kktp} untuk menutup rangkaian ${meta.meetingCount} pertemuan.`
+                    : `Observasi keaktifan kolaborasi kelompok, ketercapaian progres tugas Pertemuan ke-${num}, dan catatan umpan balik formatif (skala 1–4).`;
+
+                return {
+                    num,
+                    week,
+                    jp: jpVal,
+                    minutes: mins,
+                    focus,
+                    durationLabel: `${jpVal} JP (${jpVal} × 35 Menit = ${mins} Menit)`,
+                    open: openText,
+                    understand: understandText,
+                    apply: applyText,
+                    reflect: reflectText,
+                    close: closeText,
+                    asmProcess: asmProcessText
+                };
+            });
+        }
+
+        function ensureMeetingsForDevice(tp, dev) {
+            const meta = computeTpMeetingMeta(tp);
+            if (!Array.isArray(dev.meetings) || dev.meetings.length !== meta.meetingCount) {
+                dev.meetings = buildMeetingModulesForTp(tp);
+            }
+            return dev.meetings;
+        }
+
+        function syncDurationWithPromes() {
+            const pair = getActiveDevice();
+            if (!pair) return;
+            const { tp, dev } = pair;
+            const meta = computeTpMeetingMeta(tp);
+            dev.duration = meta.durationLabel;
+            dev.meetings = buildMeetingModulesForTp(tp);
+            if (activeMeetingIndex >= dev.meetings.length) activeMeetingIndex = 0;
+            saveState();
+            loadActiveDeviceToForm();
+            toast(`Disinkronkan: ${meta.totalJp} JP dipecah menjadi ${meta.meetingCount} modul pertemuan!`);
         }
 
         function buildDefaultDeviceForTp(tp) {
@@ -2025,9 +2198,11 @@
             const vis = state.students.filter(st => st.style === 'Visual');
             const aud = state.students.filter(st => st.style === 'Auditori');
             const kin = state.students.filter(st => st.style === 'Kinestetik');
+            const meetings = buildMeetingModulesForTp(tp);
+            const first = meetings[0];
 
             return {
-                duration: "2 x 35 Menit (1 Pertemuan)",
+                duration: computeTpMeetingMeta(tp).durationLabel,
                 studentCondition: `Peserta didik ${s.grade} (${s.phase}) ${s.name} berjumlah ${state.students.length} anak dengan ragam gaya belajar: ${vis.length} siswa Visual, ${aud.length} siswa Auditori, dan ${kin.length} siswa Kinestetik. Sebagian besar telah memiliki pemahaman awal kontekstual dari lingkungan sekitar.`,
                 materialAnalysis: `Materi "${tp.topic}" merupakan materi esensial pada Buku Teks ${state.plan.subject} SIBI 2026 yang disusun dari konsep konkret menuju penalaran abstrak serta relevan dengan kehidupan sehari-hari siswa.`,
                 graduateProfile: "Keimanan & Ketakwaan kepada Tuhan YME, Penalaran Kritis, Kreativitas, Kolaborasi, Kemandirian, dan Komunikasi.",
@@ -2040,13 +2215,13 @@
                 mindful: "Guru mengajak murid melakukan teknik berhenti sejenak (Mindful Pause) untuk memusatkan perhatian dan menyadari keteraturan fenomena yang dipelajari.",
                 meaningful: "Mengaitkan langsung topik pembelajaran dengan pengalaman nyata siswa di rumah dan lingkungan Desa Jambu.",
                 joyful: "Menggunakan permainan edukatif, eksplorasi alat peraga konkret, dan presentasi kreatif sesuai minat kelompok.",
-                open: "Guru: Memberi salam, mengajak berdoa, mengecek kehadiran, melakukan apersepsi kontekstual, dan menyampaikan tujuan pembelajaran.\nSiswa: Menjawab salam, berdoa dengan khidmat, merespons pertanyaan pemantik dari pengalaman sehari-hari, dan menyimak tujuan belajar.",
-                understand: `[Tahap Memahami — Berkesadaran & Bermakna | ± 20 Menit]\n1. Stimulasi & Mindful Pause\n   - Guru: Menampilkan gambar/video/alat peraga nyata terkait "${tp.topic}" dan mengajak siswa berhenti sejenak (30 detik) untuk fokus mengamati fenomena tersebut.\n   - Siswa: Mengamati media secara saksama tanpa terburu-buru, lalu menuliskan 1 pertanyaan "Mengapa/Bagaimana" di sticky note atau buku catatan.\n2. Eksplorasi Terbimbing (Buku Teks SIBI 2026)\n   - Guru: Membagi bahan bacaan inti sesuai topik, lalu memandu identifikasi 3-4 kata kunci penting dengan metode Think-Pair-Share.\n   - Siswa: Membaca mandiri (5 menit), berdiskusi berpasangan untuk merumuskan arti kata kunci dengan bahasa sendiri, dan membandingkan temuan dengan teman.\n3. Pemetaan Konsep & Verifikasi Awal\n   - Guru: Menyusun kerangka peta konsep di papan tulis dari jawaban siswa serta mengonfirmasi pemahaman awal tanpa langsung menghakimi kesalahan.\n   - Siswa: Berpartisipasi menjawab pertanyaan pemantik dan melengkapi bagan konsep dasar di buku tulis masing-masing.`,
-                apply: `[Tahap Mengaplikasi — Bermakna & Menggembirakan | ± 30 Menit]\n1. Pembagian Kelompok & LKPD Terdiferensiasi\n   - Guru: Mengelompokkan ${state.students.length} siswa sesuai profil gaya belajar (Visual: ${vis.length}, Auditori: ${aud.length}, Kinestetik: ${kin.length}) dan membagikan LKPD beserta rubrik penilaian.\n   - Siswa: Duduk bersama kelompoknya, membagi peran (ketua, pencatat, penyaji, pengatur waktu), dan membaca instruksi LKPD bersama.\n2. Aktivitas Praktik / Unjuk Kerja (6C: Kolaborasi & Kreativitas)\n   - Guru: Berkeliling melakukan scaffolding (pendampingan bertahap) dan mencatat keaktifan proses siswa pada lembar observasi.\n   - Siswa Visual: Membuat peta pikiran/poster infografis berwarna lengkap dengan alur sebab-akibat terkait "${tp.topic}".\n   - Siswa Auditori: Menyusun skenario dialog/penjelasan lisan berdurasi 2-3 menit dan berlatih menyampaikannya secara runtut.\n   - Siswa Kinestetik: Merakit/memperagakan simulasi konkret menggunakan alat peraga sederhana dan mencatat hasil percobaan.\n3. Gallery Walk & Presentasi Interaktif\n   - Guru: Mengatur alur pameran karya (Gallery Walk) atau presentasi singkat (2 menit/kelompok) dan memfasilitasi sesi tanya jawab antar-kelompok.\n   - Siswa: Mempresentasikan hasil karya kelompok, mengunjungi karya kelompok lain, serta menempelkan 1 pujian dan 1 saran konstruktif.`,
-                reflect: `[Tahap Merefleksi — Berkesadaran & Kritis | ± 10 Menit]\n1. Refleksi Kritis Individu (Exit Ticket 3-2-1)\n   - Guru: Membagikan kartu/lembar refleksi singkat berisi panduan: 3 hal baru yang dipahami, 2 hal yang masih membingungkan, 1 aksi nyata yang akan dilakukan di rumah.\n   - Siswa: Mengisi Exit Ticket secara jujur berdasarkan pengalaman belajarnya sendiri.\n2. Diskusi Kelas & Penguatan Konsep\n   - Guru: Meminta 2-3 siswa secara acak membacakan refleksinya, lalu meluruskan miskonsepsi yang masih muncul selama kegiatan mengaplikasi.\n   - Siswa: Mendengarkan tanggapan teman, mengoreksi pemahaman yang kurang tepat, dan menyimpulkan bagaimana "${tp.topic}" bermanfaat dalam keseharian.`, 
-                close: "Guru: Memberikan umpan balik konstruktif, menyimpulkan materi bersama siswa, dan menyampaikan tindak lanjut pertemuan berikutnya.\nSiswa: Mencatat kesimpulan akhir, merapikan alat belajar, dan menutup kegiatan dengan doa.",
+                open: first.open,
+                understand: first.understand,
+                apply: first.apply,
+                reflect: first.reflect,
+                close: first.close,
                 asmInitial: "Asesmen diagnostik non-kognitif (pemetaan gaya belajar) dan tanya jawab lisan awal untuk mengetahui pengetahuan prasyarat siswa.",
-                asmProcess: "Observasi keaktifan kolaborasi kelompok (skala 1-4) dan penilaian kinerja saat pengerjaan LKPD Terdiferensiasi.",
+                asmProcess: first.asmProcess,
                 asmFinal: `Tes tertulis berbasis soal HOTS (C4-C6) dan penilaian produk unjuk kerja dengan acuan KKTP minimal ${s.kktp}.`,
                 asmFollowup: `Siswa dengan nilai < ${s.kktp} mengikuti bimbingan remedial terfokus; siswa dengan nilai >= ${s.kktp} mendapat tantangan pengayaan proyek mandiri.`,
                 hotsQuestions: [
@@ -2056,7 +2231,8 @@
                 rubric: "Aspek Penilaian (Skala 1–4): 1) Ketepatan Konsep Materi, 2) Kreativitas Produk Diferensiasi, 3) Kolaborasi & Komunikasi Kelompok.",
                 lkpdVisual: "1. Amati kartu ilustrasi dan diagram pada Buku Siswa SIBI 2026.\n2. Buatlah peta pikiran (mind map) atau poster infografis berwarna yang merangkum konsep utama.\n3. Berikan keterangan jelas pada setiap bagian gambar.",
                 lkpdAuditory: "1. Bacakan teks bacaan inti secara bergantian dalam kelompok dengan intonasi jelas.\n2. Diskusikan jawaban dari pertanyaan pemantik dan susun narasi cerita/dialog singkat.\n3. Presentasikan hasil diskusi secara lisan di depan kelas.",
-                lkpdKinesthetic: "1. Siapkan alat peraga sederhana di meja praktik kelompok.\n2. Peragakan simulasi proses atau model kerja konsep secara langsung.\n3. Catat hasil pengamatan praktik dan demonstrasikan di depan kelompok lain."
+                lkpdKinesthetic: "1. Siapkan alat peraga sederhana di meja praktik kelompok.\n2. Peragakan simulasi proses atau model kerja konsep secara langsung.\n3. Catat hasil pengamatan praktik dan demonstrasikan di depan kelompok lain.",
+                meetings
             };
         }
 
@@ -2068,15 +2244,62 @@
                 state.devices[tp.id] = buildDefaultDeviceForTp(tp);
                 saveState();
             }
-            return { tp, dev: state.devices[tp.id] };
+            const dev = state.devices[tp.id];
+            ensureMeetingsForDevice(tp, dev);
+            if (activeMeetingIndex >= dev.meetings.length) activeMeetingIndex = 0;
+            return { tp, dev };
+        }
+
+        function renderMeetingsNav(tp, dev) {
+            const pillsEl = document.getElementById('rpm-meeting-pills');
+            const badgeEl = document.getElementById('rpm-active-meeting-badge');
+            const meta = computeTpMeetingMeta(tp);
+            if (!pillsEl) return;
+
+            const label = `<span class="text-[11px] font-bold text-slate-600 mr-1">Modul Per Pertemuan (${dev.meetings.length}):</span>`;
+            const pills = dev.meetings.map((m, idx) => {
+                const isActive = idx === activeMeetingIndex;
+                const cls = isActive
+                    ? 'px-3 py-1 rounded-full text-[11px] font-extrabold bg-indigo-600 text-white shadow-xs transition-colors'
+                    : 'px-3 py-1 rounded-full text-[11px] font-bold bg-slate-100 hover:bg-indigo-50 text-slate-700 border border-slate-200 transition-colors';
+                return `<button type="button" onclick="selectMeetingIndex(${idx})" class="${cls}">P${m.num} (${m.jp} JP • Mg ${m.week})</button>`;
+            }).join('');
+            pillsEl.innerHTML = label + pills;
+
+            const cur = dev.meetings[activeMeetingIndex] || dev.meetings[0];
+            if (badgeEl && cur) {
+                badgeEl.textContent = `Aktif: Pertemuan ${cur.num}/${meta.meetingCount} • Minggu ke-${cur.week} • ${cur.focus}`;
+            }
+
+            const btnAll = document.getElementById('btn-rpm-scope-all');
+            const btnSingle = document.getElementById('btn-rpm-scope-single');
+            if (btnAll) btnAll.textContent = `Semua (${meta.meetingCount} Pertemuan)`;
+            if (btnSingle && cur) btnSingle.textContent = `Pertemuan ${cur.num} Saja`;
+        }
+
+        function selectMeetingIndex(idx) {
+            const pair = getActiveDevice();
+            if (!pair) return;
+            activeMeetingIndex = Math.max(0, Math.min(idx, pair.dev.meetings.length - 1));
+            loadActiveDeviceToForm();
         }
 
         function loadActiveDeviceToForm() {
             const pair = getActiveDevice();
             if (!pair) return;
-            const { dev } = pair;
+            const { tp, dev } = pair;
+            const meta = computeTpMeetingMeta(tp);
+            if (!dev.duration || dev.duration === '2 x 35 Menit (1 Pertemuan)') {
+                dev.duration = meta.durationLabel;
+                saveState();
+            }
 
-            document.getElementById('dev-duration').value = dev.duration || '';
+            const cur = dev.meetings[activeMeetingIndex] || dev.meetings[0];
+            renderMeetingsNav(tp, dev);
+
+            document.getElementById('dev-duration').value = cur ? cur.durationLabel : (dev.duration || meta.durationLabel);
+            const syncInfoEl = document.getElementById('dev-promes-sync-info');
+            if (syncInfoEl) syncInfoEl.textContent = `${meta.syncSummary} • Sedang membuka Pertemuan ${cur.num}`;
             document.getElementById('dev-student-cond').value = dev.studentCondition || '';
             document.getElementById('dev-mat-analysis').value = dev.materialAnalysis || '';
             document.getElementById('dev-grad-profile').value = dev.graduateProfile || '';
@@ -2089,13 +2312,13 @@
             document.getElementById('dev-mindful').value = dev.mindful || '';
             document.getElementById('dev-meaningful').value = dev.meaningful || '';
             document.getElementById('dev-joyful').value = dev.joyful || '';
-            document.getElementById('dev-open').value = dev.open || '';
-            document.getElementById('dev-understand').value = dev.understand || '';
-            document.getElementById('dev-apply').value = dev.apply || '';
-            document.getElementById('dev-reflect').value = dev.reflect || '';
-            document.getElementById('dev-close').value = dev.close || '';
+            document.getElementById('dev-open').value = cur?.open ?? dev.open ?? '';
+            document.getElementById('dev-understand').value = cur?.understand ?? dev.understand ?? '';
+            document.getElementById('dev-apply').value = cur?.apply ?? dev.apply ?? '';
+            document.getElementById('dev-reflect').value = cur?.reflect ?? dev.reflect ?? '';
+            document.getElementById('dev-close').value = cur?.close ?? dev.close ?? '';
             document.getElementById('dev-asm-initial').value = dev.asmInitial || '';
-            document.getElementById('dev-asm-process').value = dev.asmProcess || '';
+            document.getElementById('dev-asm-process').value = cur?.asmProcess ?? dev.asmProcess ?? '';
             document.getElementById('dev-asm-final').value = dev.asmFinal || '';
             document.getElementById('dev-asm-followup').value = dev.asmFollowup || '';
             document.getElementById('dev-hots').value = (dev.hotsQuestions || []).join('\n\n');
@@ -2120,7 +2343,14 @@
         function saveDeviceField(field, val) {
             const pair = getActiveDevice();
             if (!pair) return;
-            pair.dev[field] = val;
+            const { dev } = pair;
+            if (MEETING_SPECIFIC_FIELDS.has(field) && dev.meetings && dev.meetings[activeMeetingIndex]) {
+                const targetKey = field === 'duration' ? 'durationLabel' : field;
+                dev.meetings[activeMeetingIndex][targetKey] = val;
+            }
+            if (field !== 'duration') {
+                dev[field] = val;
+            }
             saveState();
         }
 
@@ -2129,15 +2359,21 @@
             const s = state.school;
             const tp = pair ? pair.tp : state.plan.atp[0];
             const dev = pair ? pair.dev : {};
+            const meta = computeTpMeetingMeta(tp);
+            const meetings = (dev.meetings && dev.meetings.length === meta.meetingCount) ? dev.meetings : buildMeetingModulesForTp(tp);
             const smtLabel = String(s.semester) === '2' ? 'Genap' : 'Ganjil';
             const studentCount = state.students.length;
             const condDefault = studentCount > 0
                 ? `${studentCount} siswa ${s.grade} (${s.phase}) ${s.name} dengan gaya belajar beragam (Visual, Auditori, Kinestetik)`
                 : '[Tolong kembangkan berdasarkan praktik terbaik]';
 
-            return `Bertindaklah sebagai Ahli Kurikulum dan Pendidik Profesional. Tolong kembangkan dokumen "Rencana Pembelajaran Mendalam" yang lengkap, detail, dan operasional berdasarkan kerangka dan parameter yang telah saya tentukan di bawah ini.
+            const meetingScheduleLines = meetings.map(m =>
+                `  * Pertemuan ${m.num} (Minggu ke-${m.week} | ${m.jp} JP / ${m.minutes} Menit) — Fokus: ${m.focus}`
+            ).join('\n');
 
-Gunakan bahasa yang profesional, format yang rapi, dan pastikan semua elemen saling terintegrasi dengan baik. Sajikan hasilnya agar siap disalin-tempel (copy-paste) dengan rapi ke dalam dokumen Microsoft Word atau Google Docs (gunakan formatting standar seperti Heading, Bold, Bullet points, atau Tabel bila perlu). Jika ada parameter yang kosong, tolong berikan saran atau isi dengan asumsi praktik terbaik yang relevan dengan konteks materi.
+            return `Bertindaklah sebagai Ahli Kurikulum dan Pendidik Profesional. Tolong kembangkan ${meta.meetingCount} modul "Rencana Pembelajaran Mendalam" TERPISAH PER PERTEMUAN secara lengkap, detail, dan operasional sesuai jadwal Prota/Promes di bawah ini.
+
+Gunakan bahasa yang profesional, format yang rapi, dan pastikan semua elemen saling terintegrasi dengan baik. Sajikan hasilnya agar siap disalin-tempel (copy-paste) dengan rapi ke dalam dokumen Microsoft Word atau Google Docs (gunakan formatting standar seperti Heading, Bold, Bullet points, atau Tabel bila perlu).
 
 === IDENTITAS PENYUSUN ===
 - Nama Penyusun: ${s.teacherName || 'Bayu Prabowo, S.I.Kom., S.Pd'}
@@ -2145,7 +2381,9 @@ Gunakan bahasa yang profesional, format yang rapi, dan pastikan semua elemen sal
 - Fase / Kelas: ${s.phase || 'Fase C'} (${s.grade || 'Kelas 5-6 SD'})
 - Semester: ${smtLabel} (${s.year || '2026/2027'})
 - Mata Pelajaran: ${state.plan.subject || '[Isi Mata Pelajaran]'}
-- Alokasi Waktu: ${dev.duration || '[Isi Alokasi Waktu]'}
+- Total Alokasi TP (Sinkron Prota/Promes): ${meta.durationLabel}
+- Pembagian Modul Per Pertemuan:
+${meetingScheduleLines}
 
 === 1. IDENTIFIKASI ===
 - Kondisi Peserta Didik: ${dev.studentCondition || condDefault}
@@ -2154,7 +2392,7 @@ Gunakan bahasa yang profesional, format yang rapi, dan pastikan semua elemen sal
 ${dev.graduateProfile || '[Tolong tentukan profil lulusan yang paling relevan]'}
 - Capaian Pembelajaran: ${state.plan.cpText || '[Tolong rumuskan capaian pembelajaran sesuai fase]'}
 - Lintas Disiplin Ilmu: ${dev.crossDiscipline || '[Tolong berikan rekomendasi disiplin ilmu relevan]'}
-- Tujuan Pembelajaran: ${dev.abcdObjective || (tp ? tp.desc : '[Tolong rumuskan tujuan menggunakan prinsip ABCD - Audience, Behavior, Condition, Degree]')}
+- Tujuan Pembelajaran: ${dev.abcdObjective || (tp ? tp.desc : '[Tolong rumuskan tujuan menggunakan prinsip ABCD]')}
 - Topik Pembelajaran: ${tp ? `[${tp.code}] ${tp.topic}` : '[Tolong tentukan topik spesifik]'}
 
 === 2. DESAIN PEMBELAJARAN ===
@@ -2163,32 +2401,22 @@ ${dev.graduateProfile || '[Tolong tentukan profil lulusan yang paling relevan]'}
 - Lingkungan Pembelajaran: ${dev.environment || '[Tolong deskripsikan setting ruang/budaya belajar]'}
 - Pemanfaatan Digital: ${dev.digitalTools || '[Tolong sarankan tools digital yang relevan]'}
 
-=== 3. LANGKAH-LANGKAH PEMBELAJARAN (Tolong Generate) ===
-Tolong kembangkan skenario pembelajaran secara otomatis berdasarkan data di atas dengan menerapkan prinsip pembelajaran "Berkesadaran, Bermakna, dan Menggembirakan". Buatlah penjabaran langkah yang operasional dengan struktur berikut:
-- KEGIATAN AWAL: Meliputi orientasi, apersepsi kontekstual, dan motivasi.
-- KEGIATAN INTI (Wajib menjabarkan LANGKAH KONKRET bernomor, estimasi menit, serta rincian aktivitas Guru dan Siswa di setiap sub-tahap):
-  1. Pengalaman Memahami (Eksplorasi konsep/materi):
-     - Langkah 1.1: Stimulasi & Mindful Pause (media konkret/video, pertanyaan pemantik)
-     - Langkah 1.2: Eksplorasi Terbimbing (literasi bahan ajar, diskusi berpasangan / Think-Pair-Share)
-     - Langkah 1.3: Pemetaan Konsep & Verifikasi Pemahaman Awal (bagan/peta konsep bersama)
-  2. Pengalaman Mengaplikasi (Penerapan konsep/praktik/unjuk kerja):
-     - Langkah 2.1: Pembagian Kelompok, Peran Siswa & LKPD Terdiferensiasi (Visual, Auditori, Kinestetik)
-     - Langkah 2.2: Aktivitas Praktik / Pemecahan Masalah / Proyek (sertakan langkah kerja spesifik per gaya belajar & peran scaffolding Guru)
-     - Langkah 2.3: Presentasi Karya / Gallery Walk & Umpan Balik Antar-Kelompok
-  3. Pengalaman Merefleksi (Refleksi kritis siswa atas proses belajar):
-     - Langkah 3.1: Refleksi Individu Tertulis/Lisan (misal metode Exit Ticket 3-2-1)
-     - Langkah 3.2: Diskusi Makna & Penguatan/Pelurusan Miskonsepsi oleh Guru
-- KEGIATAN PENUTUP: Umpan balik yang konstruktif, kesimpulan pembelajaran, dan perencanaan tindak lanjut/pembelajaran selanjutnya.
-(Catatan: Pastikan setiap langkah pada Kegiatan Awal, Inti, dan Penutup benar-benar operasional, berurutan, dan siap langsung dipraktikkan di kelas SD).
+=== 3. LANGKAH-LANGKAH PEMBELAJARAN (BUAT TERPISAH UNTUK SETIAP PERTEMUAN 1 s.d. ${meta.meetingCount}) ===
+Untuk SETIAP Pertemuan, jabarkan langkah konkret bernomor, estimasi menit yang totalnya pas dengan JP pertemuan tersebut, serta aktivitas Guru dan Siswa dengan prinsip "Berkesadaran, Bermakna, dan Menggembirakan":
+- KEGIATAN AWAL: Orientasi, apersepsi kontekstual (kaitkan dengan pertemuan sebelumnya jika Pertemuan > 1), motivasi.
+- KEGIATAN INTI:
+  1. Pengalaman Memahami (Stimulasi & Mindful Pause, Eksplorasi Terbimbing, Pemetaan Konsep)
+  2. Pengalaman Mengaplikasi (Pembagian Kelompok & LKPD Terdiferensiasi Visual/Auditori/Kinestetik, Aktivitas Praktik, Presentasi/Gallery Walk)
+  3. Pengalaman Merefleksi (Exit Ticket 3-2-1, Diskusi Makna & Penguatan Guru)
+- KEGIATAN PENUTUP: Umpan balik, kesimpulan, dan tindak lanjut ke pertemuan berikutnya.
 
-=== 4. ASESMEN PEMBELAJARAN (Tolong Generate) ===
-Tolong rancang instrumen dan strategi asesmen yang komprehensif, mencakup:
-- Asesmen Awal Pembelajaran: (Sebutkan metode/tes diagnostik yang digunakan)
-- Asesmen Proses Pembelajaran: (Sebutkan metode asesmen formatif selama pembelajaran)
-- Asesmen Akhir Pembelajaran: (Sebutkan metode asesmen sumatif)
-- Rencana Tindak Lanjut: (Tindakan perbaikan atau pengayaan berdasarkan hasil asesmen)
+=== 4. ASESMEN PEMBELAJARAN ===
+- Asesmen Awal Pembelajaran (Pertemuan 1 / diagnostik)
+- Asesmen Proses Pembelajaran (formatif pada setiap pertemuan)
+- Asesmen Akhir Pembelajaran (sumatif di Pertemuan ${meta.meetingCount})
+- Rencana Tindak Lanjut (remedial/pengayaan)
 
-Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan agar siap disalin-tempel (copy-paste) langsung ke dalam format Microsoft Word atau Google Docs.`;
+Mohon hasilkan ${meta.meetingCount} modul RPM yang siap langsung dicetak dan dipakai per pertemuan.`;
         }
 
         function openPromptPreviewModal() {
@@ -2212,10 +2440,11 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
         async function generateDeviceForTp() {
             const pair = getActiveDevice();
             if (!pair) return;
+            const meta = computeTpMeetingMeta(pair.tp);
             const btn = document.getElementById('btn-gen-dev');
             const orig = btn.textContent;
             btn.disabled = true;
-            btn.textContent = 'Menyusun RPM Mendalam...';
+            btn.textContent = `Menyusun ${meta.meetingCount} Modul Pertemuan...`;
 
             const key = localStorage.getItem('educraft_2026_key') || '';
             const model = localStorage.getItem('educraft_2026_model') || 'gemini-2.5-flash';
@@ -2225,17 +2454,19 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
                 if (demo || !key) {
                     await new Promise(r => setTimeout(r, 700));
                     state.devices[pair.tp.id] = buildDefaultDeviceForTp(pair.tp);
+                    activeMeetingIndex = 0;
                     saveState();
                     loadActiveDeviceToForm();
-                    toast(`Rencana Pembelajaran Mendalam [${pair.tp.code}] berhasil disusun!`);
+                    toast(`${meta.meetingCount} modul RPM [${pair.tp.code}] berhasil disusun sesuai Prota/Promes!`);
                     return;
                 }
 
+                const jsonSchemaInstruction = `\nKeluarkan JSON valid dengan key: studentCondition, materialAnalysis, graduateProfile, crossDiscipline, abcdObjective, pedagogy, partnership, environment, digitalTools, mindful, meaningful, joyful, asmInitial, asmFinal, asmFollowup, lkpdVisual, lkpdAuditory, lkpdKinesthetic, dan key "meetings" berupa array berisi TEPAT ${meta.meetingCount} objek (satu per pertemuan). Setiap objek dalam "meetings" memiliki key: num, week, jp, minutes, focus, open, understand, apply, reflect, close, asmProcess.`;
                 const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        contents: [{ parts: [{ text: buildRpmPromptText() + "\nKeluarkan JSON valid dengan key: studentCondition, materialAnalysis, graduateProfile, crossDiscipline, abcdObjective, pedagogy, partnership, environment, digitalTools, mindful, meaningful, joyful, open, understand, apply, reflect, close, asmInitial, asmProcess, asmFinal, asmFollowup, lkpdVisual, lkpdAuditory, lkpdKinesthetic." }] }],
+                        contents: [{ parts: [{ text: buildRpmPromptText() + jsonSchemaInstruction }] }],
                         generationConfig: { responseMimeType: "application/json" }
                     })
                 });
@@ -2243,10 +2474,37 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
                 const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
                 if (txt) {
                     const parsed = JSON.parse(txt);
-                    state.devices[pair.tp.id] = { ...buildDefaultDeviceForTp(pair.tp), ...parsed };
+                    const baseDev = buildDefaultDeviceForTp(pair.tp);
+                    const fallbackMeetings = baseDev.meetings;
+                    const mergedMeetings = fallbackMeetings.map((fm, i) => {
+                        const gm = Array.isArray(parsed.meetings) ? parsed.meetings[i] : null;
+                        if (!gm || typeof gm !== 'object') return fm;
+                        return {
+                            ...fm,
+                            focus: gm.focus || fm.focus,
+                            open: gm.open || fm.open,
+                            understand: gm.understand || fm.understand,
+                            apply: gm.apply || fm.apply,
+                            reflect: gm.reflect || fm.reflect,
+                            close: gm.close || fm.close,
+                            asmProcess: gm.asmProcess || fm.asmProcess
+                        };
+                    });
+                    state.devices[pair.tp.id] = {
+                        ...baseDev,
+                        ...parsed,
+                        meetings: mergedMeetings,
+                        open: mergedMeetings[0].open,
+                        understand: mergedMeetings[0].understand,
+                        apply: mergedMeetings[0].apply,
+                        reflect: mergedMeetings[0].reflect,
+                        close: mergedMeetings[0].close,
+                        asmProcess: mergedMeetings[0].asmProcess
+                    };
+                    activeMeetingIndex = 0;
                     saveState();
                     loadActiveDeviceToForm();
-                    toast(`RPM berhasil digenerate menggunakan ${model}!`);
+                    toast(`${meta.meetingCount} modul RPM berhasil digenerate menggunakan ${model}!`);
                 }
             } catch (err) {
                 console.error(err);
@@ -2257,11 +2515,13 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
             }
         }
 
-        function buildRpmHtmlDocument() {
+        function buildSingleRpmHtml(meetingIdx = 0) {
             const pair = getActiveDevice();
             if (!pair) return '';
             const { tp, dev } = pair;
             const s = state.school;
+            const meta = computeTpMeetingMeta(tp);
+            const m = dev.meetings[meetingIdx] || dev.meetings[0];
 
             const highlightTime = (htmlStr) => htmlStr.replace(
                 /(±\s*\d+(?:\s*[-–]\s*\d+)?\s*(?:menit|detik|jam|JP)(?:\/\w+)?|\d+\s*[x×]\s*\d+\s*(?:menit|detik|JP)|\d+(?:\s*[-–]\s*\d+)?\s*(?:menit|detik)(?:\/\w+)?)/gi,
@@ -2274,7 +2534,6 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
             );
 
             const applyHighlights = (str) => highlightMethod(highlightTime(str));
-
             const fmt = (t) => applyHighlights(esc(t || '').replace(/\n/g, '<br>'));
 
             const fmtSteps = (t) => {
@@ -2306,12 +2565,15 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
                     <h2 style="font-size: 15pt; font-weight: bold; margin: 2px 0;">${esc(s.name)}</h2>
                     <p style="font-size: 9.5pt; margin: 0;">${esc(s.address)}</p>
                 </div>
-                <h3 style="text-align: center; font-size: 13pt; font-weight: bold; text-decoration: underline; margin-bottom: 14px;">RENCANA PEMBELAJARAN MENDALAM (RPM)</h3>
+                <h3 style="text-align: center; font-size: 13pt; font-weight: bold; text-decoration: underline; margin-bottom: 4px;">RENCANA PEMBELAJARAN MENDALAM (RPM)</h3>
+                <p style="text-align: center; font-size: 10pt; font-weight: bold; color: #334155; margin: 0 0 12px 0;">PERTEMUAN KE-${m.num} DARI ${meta.meetingCount} &bull; MINGGU KE-${m.week}</p>
                 <table style="width: 100%; border-collapse: collapse; font-size: 10pt; margin-bottom: 14px;" border="1">
                     <tr><td style="${tdLabel}">Nama Penyusun</td><td style="${tdVal}">${esc(s.teacherName)} (NIP. ${esc(s.teacherNip)})</td></tr>
                     <tr><td style="${tdLabel}">Satuan Pendidikan</td><td style="${tdVal}">${esc(s.name)}</td></tr>
                     <tr><td style="${tdLabel}">Fase / Kelas / Semester</td><td style="${tdVal}">${esc(s.phase)} / ${esc(s.grade)} / Semester ${esc(s.semester)} (${esc(s.year)})</td></tr>
-                    <tr><td style="${tdLabel}">Mata Pelajaran / Alokasi</td><td style="${tdVal}">${esc(state.plan.subject)} / ${highlightTime(esc(dev.duration || ''))}</td></tr>
+                    <tr><td style="${tdLabel}">Mata Pelajaran / Alokasi</td><td style="${tdVal}">${esc(state.plan.subject)} / ${highlightTime(esc(m.durationLabel))}</td></tr>
+                    <tr><td style="${tdLabel}">Sinkron Prota / Promes</td><td style="${tdVal}">${esc(meta.syncSummary)} &bull; <strong>Pertemuan ${m.num} (${m.jp} JP)</strong></td></tr>
+                    <tr><td style="${tdLabel}">Fokus Pertemuan</td><td style="${tdVal}"><strong>${esc(m.focus)}</strong></td></tr>
                     <tr><td style="${tdLabel}">Topik Pembelajaran</td><td style="${tdVal}"><strong>[${esc(tp.code)}] ${esc(tp.topic)}</strong></td></tr>
                 </table>
 
@@ -2333,20 +2595,20 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
                     <tr><td style="${tdLabel}">Pemanfaatan Digital</td><td style="${tdVal}">${fmt(dev.digitalTools)}</td></tr>
                 </table>
 
-                <h4 style="margin:12px 0 6px 0; font-size:11pt;">3. LANGKAH-LANGKAH PEMBELAJARAN MENDALAM</h4>
+                <h4 style="margin:12px 0 6px 0; font-size:11pt;">3. LANGKAH-LANGKAH PEMBELAJARAN (PERTEMUAN ${m.num})</h4>
                 <table style="width: 100%; border-collapse: collapse; font-size: 10pt; margin-bottom: 14px;" border="1">
                     <tr><td style="${tdLabel}">Prinsip Pembelajaran</td><td style="${tdVal}"><strong>Berkesadaran:</strong> ${fmt(dev.mindful)}<br><strong>Bermakna:</strong> ${fmt(dev.meaningful)}<br><strong>Menggembirakan:</strong> ${fmt(dev.joyful)}</td></tr>
-                    <tr><td style="${tdLabel}">Kegiatan Awal</td><td style="${tdVal}">${fmtSteps(dev.open)}</td></tr>
-                    <tr><td style="${tdLabel}">Inti: Memahami</td><td style="${tdVal}">${fmtSteps(dev.understand)}</td></tr>
-                    <tr><td style="${tdLabel}">Inti: Mengaplikasi</td><td style="${tdVal}">${fmtSteps(dev.apply)}</td></tr>
-                    <tr><td style="${tdLabel}">Inti: Merefleksi</td><td style="${tdVal}">${fmtSteps(dev.reflect)}</td></tr>
-                    <tr><td style="${tdLabel}">Kegiatan Penutup</td><td style="${tdVal}">${fmtSteps(dev.close)}</td></tr>
+                    <tr><td style="${tdLabel}">Kegiatan Awal</td><td style="${tdVal}">${fmtSteps(m.open)}</td></tr>
+                    <tr><td style="${tdLabel}">Inti: Memahami</td><td style="${tdVal}">${fmtSteps(m.understand)}</td></tr>
+                    <tr><td style="${tdLabel}">Inti: Mengaplikasi</td><td style="${tdVal}">${fmtSteps(m.apply)}</td></tr>
+                    <tr><td style="${tdLabel}">Inti: Merefleksi</td><td style="${tdVal}">${fmtSteps(m.reflect)}</td></tr>
+                    <tr><td style="${tdLabel}">Kegiatan Penutup</td><td style="${tdVal}">${fmtSteps(m.close)}</td></tr>
                 </table>
 
                 <h4>4. ASESMEN PEMBELAJARAN & LAMPIRAN LKPD</h4>
                 <table style="width: 100%; border-collapse: collapse; font-size: 10.5pt; margin-bottom: 18px;" border="1">
                     <tr><td style="padding:5px; font-weight:bold; width:28%;">Asesmen Awal</td><td style="padding:5px;">${fmt(dev.asmInitial)}</td></tr>
-                    <tr><td style="padding:5px; font-weight:bold;">Asesmen Proses</td><td style="padding:5px;">${fmt(dev.asmProcess)}</td></tr>
+                    <tr><td style="padding:5px; font-weight:bold;">Asesmen Proses (P${m.num})</td><td style="padding:5px;">${fmt(m.asmProcess)}</td></tr>
                     <tr><td style="padding:5px; font-weight:bold;">Asesmen Akhir</td><td style="padding:5px;">${fmt(dev.asmFinal)}</td></tr>
                     <tr><td style="padding:5px; font-weight:bold;">Rencana Tindak Lanjut</td><td style="padding:5px;">${fmt(dev.asmFollowup)}</td></tr>
                     <tr><td style="padding:5px; font-weight:bold;">LKPD Visual</td><td style="padding:5px;">${fmt(dev.lkpdVisual)}</td></tr>
@@ -2363,9 +2625,21 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
             `;
         }
 
+        function buildRpmHtmlDocument(modeOverride) {
+            const pair = getActiveDevice();
+            if (!pair) return '';
+            const mode = modeOverride || activeRpmScope || 'all';
+            if (mode === 'single') return buildSingleRpmHtml(activeMeetingIndex);
+
+            return pair.dev.meetings.map((_, idx) => {
+                const pageBreak = idx > 0 ? '<div style="page-break-before: always; break-before: page; border-top: 2px dashed #cbd5e1; margin-top: 28px; padding-top: 22px;"></div>' : '';
+                return pageBreak + buildSingleRpmHtml(idx);
+            }).join('');
+        }
+
         function copyRpmToClipboard() {
             const container = document.createElement('div');
-            container.innerHTML = buildRpmHtmlDocument();
+            container.innerHTML = buildRpmHtmlDocument(activeRpmScope);
             document.body.appendChild(container);
             const range = document.createRange();
             range.selectNode(container);
@@ -2374,7 +2648,9 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
             document.execCommand('copy');
             window.getSelection().removeAllRanges();
             document.body.removeChild(container);
-            toast('Dokumen RPM lengkap beserta tabel berhasil disalin! Siap paste ke Word/Docs.');
+            const pair = getActiveDevice();
+            const count = activeRpmScope === 'single' ? 1 : (pair ? pair.dev.meetings.length : 1);
+            toast(`${count} modul RPM lengkap berhasil disalin! Siap paste ke Word/Docs.`);
         }
 
         const DEFAULT_GDOCS_URL = 'https://script.google.com/macros/s/AKfycbzSgMwatPxVjQRI_9uS1Z4shpiolTtuh9zJL5zggPtbNgM7xs1Hb98f1_QYDOK2bCSfkA/exec';
@@ -2383,14 +2659,16 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
         async function saveRpmToGoogleDocs() {
             const pair = getActiveDevice();
             const tpCode = pair ? pair.tp.code : '6.1';
-            const docTitle = `RPM ${state.plan.subject} [${tpCode}] - ${state.school.name}`;
-            const htmlContent = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(docTitle)}</title></head><body style="font-family:'Times New Roman',serif;">${buildRpmHtmlDocument()}</body></html>`;
+            const totalMeetings = pair ? pair.dev.meetings.length : 1;
+            const suffix = activeRpmScope === 'single' ? `P${activeMeetingIndex + 1}` : `${totalMeetings} Pertemuan`;
+            const docTitle = `RPM ${state.plan.subject} [${tpCode}] (${suffix}) - ${state.school.name}`;
+            const htmlContent = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(docTitle)}</title></head><body style="font-family:'Times New Roman',serif;">${buildRpmHtmlDocument(activeRpmScope)}</body></html>`;
 
             const gasUrl = (localStorage.getItem('educraft_2026_gdocs_url') || DEFAULT_GDOCS_URL).trim();
             const folderId = (localStorage.getItem('educraft_2026_gdocs_folder') || DEFAULT_GDOCS_FOLDER_ID).trim();
 
             if (gasUrl) {
-                toast(`Mengirim RPM [${tpCode}] langsung ke Google Drive...`, 'info');
+                toast(`Mengirim RPM [${tpCode}] (${suffix}) langsung ke Google Drive...`, 'info');
                 try {
                     const res = await fetch(gasUrl, {
                         method: 'POST',
@@ -2412,7 +2690,7 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
 
             const copyFallback = () => {
                 const container = document.createElement('div');
-                container.innerHTML = buildRpmHtmlDocument();
+                container.innerHTML = buildRpmHtmlDocument(activeRpmScope);
                 container.style.position = 'fixed';
                 container.style.left = '-9999px';
                 document.body.appendChild(container);
@@ -2444,11 +2722,30 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
 
         let activeRpmPaperSize = 'A4';
 
+        function setRpmPreviewScope(scope) {
+            activeRpmScope = scope === 'single' ? 'single' : 'all';
+            const btnAll = document.getElementById('btn-rpm-scope-all');
+            const btnSingle = document.getElementById('btn-rpm-scope-single');
+            if (btnAll && btnSingle) {
+                if (activeRpmScope === 'single') {
+                    btnSingle.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white transition-colors';
+                    btnAll.className = 'px-3 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition-colors';
+                } else {
+                    btnAll.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white transition-colors';
+                    btnSingle.className = 'px-3 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition-colors';
+                }
+            }
+            const sheet = document.getElementById('rpm-preview-sheet');
+            if (sheet) sheet.innerHTML = buildRpmHtmlDocument(activeRpmScope);
+        }
+
         function openRpmPreviewModal() {
             const modal = document.getElementById('rpm-preview-modal');
             const sheet = document.getElementById('rpm-preview-sheet');
             if (!modal || !sheet) return;
-            sheet.innerHTML = buildRpmHtmlDocument();
+            const pair = getActiveDevice();
+            if (pair) renderMeetingsNav(pair.tp, pair.dev);
+            setRpmPreviewScope(activeRpmScope);
             setRpmPreviewPaper(activeRpmPaperSize);
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -2484,23 +2781,27 @@ Mohon hasilkan dokumen final yang terstruktur rapi dan formatnya dioptimalkan ag
         function printRpmFromPreview() {
             const pair = getActiveDevice();
             const tpCode = pair ? pair.tp.code : '6.1';
+            const totalMeetings = pair ? pair.dev.meetings.length : 1;
+            const suffix = activeRpmScope === 'single' ? `P${activeMeetingIndex + 1}` : `${totalMeetings}_Pertemuan`;
             openPdfPrintPreview(
-                `RPM ${state.plan.subject} [${tpCode}] (${activeRpmPaperSize})`,
-                buildRpmHtmlDocument(),
-                `RPM_${state.plan.subject}_${tpCode}_${activeRpmPaperSize}`,
+                `RPM ${state.plan.subject} [${tpCode}] (${suffix} • ${activeRpmPaperSize})`,
+                buildRpmHtmlDocument(activeRpmScope),
+                `RPM_${state.plan.subject}_${tpCode}_${suffix}_${activeRpmPaperSize}`,
                 activeRpmPaperSize === 'F4' ? 'f4' : 'portrait'
             );
         }
 
         function exportDeviceWord() {
             const pair = getActiveDevice();
-            const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'></head><body style="font-family:'Times New Roman',serif;">${buildRpmHtmlDocument()}</body></html>`;
+            const totalMeetings = pair ? pair.dev.meetings.length : 1;
+            const suffix = activeRpmScope === 'single' ? `P${activeMeetingIndex + 1}` : `${totalMeetings}_Pertemuan`;
+            const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'></head><body style="font-family:'Times New Roman',serif;">${buildRpmHtmlDocument(activeRpmScope)}</body></html>`;
             const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
-            a.download = `RPM_${state.plan.subject}_${pair ? pair.tp.code : '6.1'}.doc`;
+            a.download = `RPM_${state.plan.subject}_${pair ? pair.tp.code : '6.1'}_${suffix}.doc`;
             a.click();
-            toast('File Word Rencana Pembelajaran Mendalam (.doc) berhasil diunduh.');
+            toast(`File Word RPM (${suffix.replace('_', ' ')}) berhasil diunduh.`);
         }
 
         /* ================= FITUR KHUSUS LKPD OTOMATIS (PREVIEW & CETAK) ================= */
